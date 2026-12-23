@@ -23,21 +23,41 @@ function makeXray(X,V,E,T,S){
  flow('cool',T,[V(-.55,2.72,-.9),V(0,2.95,-.9),V(.3,2.72,-1.0)],.07,CM,CR);
  const hA=X.hoseA,hB=X.hoseB;flow('cool',body,[...hA].reverse(),.09,CR,CR);flow('cool',body,hB,.09,CB,CB);
  {const c=V(4.12,5.75),A=-.218,at=(y,z)=>V(c.x-y*Math.sin(A),c.y+y*Math.cos(A),z);for(let i=0;i<7;i++){const z=-.78+i*.26;flow('cool',body,[at(1.05,z),at(.3,z),at(-.4,z),at(-1.05,z)],.05,CR,CB)}flow('cool',body,[at(1.12,-.82),at(1.12,0),at(1.12,.82)],.06,CR,CR);flow('cool',body,[at(-1.12,.82),at(-1.12,0),at(-1.12,-.82)],.06,CB,CB)}
- // ---- газы: воздух через фильтр и заслонку, бензин из форсунки, выхлоп по трубам
- const tw=(x,y,z)=>{const q=toE(x,y,z);return V(q.x+.9,q.y+3.6,z)};
- [.42,-.42].forEach((z,k)=>{flow('gas',body,[V(-3.2,6.45,z),V(-2.2,6.45,z),V(-.9,6.45,z),tw(-1.0,2.82,z),tw(-.5,2.72,z),tw(-.22,2.38,z)],.15,0x3f8cff,0x8fc2ff,{cyl:k,k:-1,w:.7});
-  flow('gas',body,[...X.exh[k]],.13,0xff8420,0xa8683c,{cyl:k,k:2,w:.9,g:1.3});
-  const [a,b]=X.mufA[k];flow('gas',body,[a.clone(),a.clone().lerp(b,.5),b.clone().lerp(a,-.06)],.15,0x8f867c,0x55524e,{cyl:k,k:2,w:.9,hz:1})});
+ // ---- газы: настоящий учёт воздуха. Каждая точка — порция газа; двигает её только ход поршня и открытый клапан.
+ // Объёмы реальные (1 единица = 100 мм, 1 ед³ = 1 литр): цилиндр 0,24 л, канал впуска, коллектор, глушитель.
+ const tw=(x,y,z)=>{const q=toE(x,y,z);return V(q.x+.9,q.y+3.6,z)},VD=Math.PI*.335**2*.668,NI=250,EXP=2.6,TAB=720,cum=f=>{const a=new Float32Array(TAB+1);for(let i=0;i<TAB;i++)a[i+1]=a[i]+Math.max(0,f((i+.5)/TAB*4*PI));const m=a[TAB];return a.map(v=>v/m)},lift=(c,m)=>Math.abs(c-m)<1.9?Math.cos((c-m)/1.9*PI/2)**2:0,
+  // впуск идёт за скоростью поршня, выпуск — сначала выстрел давлением, потом поршень выталкивает остаток
+  FI=cum(c=>lift(c,2*PI+1.95)*Math.max(.04,Math.sin(c-2*PI+.0)*(c>2*PI?1:0))),FE=cum(c=>{const l=lift(c,2*PI-1.95);return l*(1.9*Math.exp(-(((c-3.05)/.42)**2))+Math.max(.03,-Math.sin(c)))}),at=(F,c)=>{const x=c/(4*PI)*TAB,i=Math.min(TAB-1,x|0);return F[i]+(F[i+1]-F[i])*(x-i)};
+ const path=(pts,ar)=>{const c=new THREE.CatmullRomCurve3(pts,false,'catmullrom',.35),n=240,p=c.getSpacedPoints(n),dl=c.getLength()/n,v=[0];for(let i=0;i<n;i++)v.push(v[i]+dl*ar((i+.5)/n));return{p,v,n,V:v[n],at(w,o){let a=0,b=n;while(b-a>1){const m=(a+b)>>1;v[m]<=w?a=m:b=m}const f=(w-v[a])/(v[b]-v[a]);return o.copy(p[a]).lerp(p[b],Math.max(0,Math.min(1,f)))}}};
+ const MX=560,cyl=[.42,-.42].map((z,k)=>{const [a,b]=X.mufA[k],d=b.clone().sub(a).normalize();return{z,I:path([V(-3.6,6.45,z),V(-2.4,6.45,z),V(-.9,6.45,z),tw(-1.0,2.82,z),tw(-.5,2.72,z),tw(-.2,2.30,z)],t=>t<.3?.20:.115),O:path([tw(.2,2.28,z),tw(.55,2.62,z),...X.exh[k],a.clone().lerp(b,.12),a.clone().lerp(b,.6),b.clone(),b.clone().addScaledVector(d,1.6)],t=>t<.62?.075:t<.9?.17:.30),P:Array.from({length:MX},()=>({s:0,w:0,r:0,a:0,h:0,f:0,b:0,t:0,p:V(0,0),n:1,o:V((Math.random()-.5)*.17,(Math.random()-.5)*.17,(Math.random()-.5)*.17)})),c:-1,ow:0,oe:0}}),
+  GP=new THREE.BufferGeometry(),gp=new Float32Array(MX*6),gc=new Float32Array(MX*8);GP.setAttribute('position',new THREE.BufferAttribute(gp,3));GP.setAttribute('col',new THREE.BufferAttribute(gc,4));
+ const gU={h:{value:800},a:{value:0}},gpt=new THREE.Points(GP,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:gU,vertexShader:'attribute vec4 col;uniform float h;varying vec4 c;void main(){c=col;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=col.a>0.?clamp(.19*projectionMatrix[1][1]*h*.5/-p.z,2.,90.):0.;}',fragmentShader:'varying vec4 c;uniform float a;void main(){float d=length(gl_PointCoord-.5)*2.;float k=smoothstep(1.,.0,d);if(k<=0.)discard;gl_FragColor=vec4(c.rgb*(.7+.9*k*k),c.a*a*k);}'})),vp=new THREE.Vector4();gpt.frustumCulled=false;gpt.raycast=raw;gpt.renderOrder=4;gpt.onBeforeRender=R=>{R.getCurrentViewport(vp);gU.h.value=vp.w};body.add(gpt);all.push(gpt);
+ const add=(C,o)=>{const d=C.P.find(q=>!q.s);if(d)Object.assign(d,{r:Math.sqrt(Math.random())*.27,a:Math.random()*6.28,h:Math.random(),f:0,b:0,t:0,n:1},o)};cyl.forEach(C=>{for(let i=0;i<C.I.V*NI;i++)add(C,{s:1,w:Math.random()*C.I.V});for(let i=0;i<C.O.V*NI/EXP*.8;i++)add(C,{s:3,w:Math.random()*C.O.V,b:1})});
+ const tg=V(0,0);
+ // c — угол цикла 0…4π, dc — насколько вал повернулся за кадр, ve — наполнение, bot — днище поршня
+ function gas(dc,f){cyl.forEach((C,k)=>{const c=f.cy[k],p0=C.c<0?c:C.c;C.c=c;const dF=F=>{let d=at(F,c)-at(F,p0);if(c<p0)d+=1;return Math.max(0,d)},di=dF(FI),de=dF(FE),qi=di*f.ve*VD,m=C.m||0;let n=0;
+   C.ow=di>1e-5?0:C.ow+dc;C.oe=de>1e-5?0:C.oe+dc;const wi=di>1e-5?0:.016*f.ve*Math.exp(-C.ow*.45)*Math.sin(C.ow*3.1),we=de>1e-5?0:.022*f.ve*Math.exp(-C.oe*.4)*Math.sin(C.oe*2.4);
+   if(di>0){C.nw=(C.nw||0)+qi*NI;while(C.nw>1){C.nw--;add(C,{s:1,w:Math.random()*qi})}}
+   const left=1-at(FE,p0),pe=left>1e-3?Math.min(1,de/left):1,sm=1-Math.exp(-Math.max(dc,f.idle)*7),front=c<PI?c*.95+.05:9;
+   for(const d of C.P){const j=(k*MX+n),j3=j*3,j4=j*4;n++;if(!d.s){gc[j4+3]=0;continue}let R=.35,G=.62,B=1,A=.55;
+    if(d.s===1){d.w+=qi;if(d.w>C.I.V*.62&&f.inj)d.f=1;if(d.w>=C.I.V){d.s=2;d.t=0}else{C.I.at(Math.max(0,d.w+wi),tg);tg.add(d.o)}}
+    if(d.s===2){d.t+=dc;d.a+=dc*(.9-d.r);const T=2.19-f.bot[k],y=f.bot[k]+.02+d.h*T;tg.copy(tw(d.r*Math.cos(d.a),y,C.z+d.r*Math.sin(d.a)));if(c<PI&&d.f&&d.t>.5&&!d.b&&d.r+(1-d.h)*T<front*.8)d.b=1;
+      if(de>0&&d.t>2&&Math.random()<pe){d.s=3;d.w=Math.random()*Math.max(.002,de*VD*f.ve*EXP*.5);d.hot=d.b?1:.15}}
+    if(d.s===3){d.w+=de*f.ve*VD*EXP;if(d.w>=C.O.V){d.s=0;gc[j4+3]=0;continue}C.O.at(Math.max(0,d.w+we),tg);tg.addScaledVector(d.o,.85)}
+    if(d.n){d.p.copy(tg);d.n=0}else d.p.lerp(tg,sm);gp[j3]=d.p.x;gp[j3+1]=d.p.y;gp[j3+2]=d.p.z;
+    if(d.f){R=.55;G=.85;B=.75}if(d.s===2){A=.7;if(d.b){const u=Math.min(1,c/PI);R=2.4-1.2*u;G=1.5-1.0*u;B=.55-.45*u;A=.95;if(c>PI){R=1.1;G=.42;B=.12;A=.7}}else if(c>3*PI){const u=(c-3*PI)/PI;R+=.5*u;B+=.3*u}}
+    if(d.s===3){const x=Math.min(1,d.w/C.O.V),h=(d.hot??.5)*Math.max(0,1-x*1.25);R=.34+1.15*h;G=.33+.35*h;B=.34-.2*h;A=.62*(1-Math.max(0,x-.86)/.14)}
+    gc[j4]=R;gc[j4+1]=G;gc[j4+2]=B;gc[j4+3]=A}});GP.attributes.position.needsUpdate=GP.attributes.col.needsUpdate=true}
  const sprays=[.42,-.42].map((z,k)=>{const m=new THREE.MeshBasicMaterial({color:0xffd45a,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),c=new THREE.Mesh(new THREE.ConeGeometry(.13,.55,18,1,true).translate(0,-.275,0),m),p=V(.13,6.6,z),t=tw(-.55,2.72,z);c.position.copy(p);c.quaternion.setFromUnitVectors(V(0,-1,0),t.sub(p).normalize());c.raycast=raw;c.renderOrder=4;body.add(c);all.push(c);return c});
  // включённая пара шестерён светится
- const gm=new THREE.MeshBasicMaterial({color:0xff7a22,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),ring=()=>{const m=new THREE.Mesh(new THREE.TorusGeometry(1,.035,8,64),gm);m.raycast=raw;m.renderOrder=4;E.add(m);all.push(m);return m},rA=ring(),rB=ring(),GR=[.36,.45,.53,.59,.63,.67];
+ const gm=new THREE.MeshBasicMaterial({color:0xff7a22,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),ring=()=>{const m=new THREE.Mesh(new THREE.TorusGeometry(1,.035,8,64),gm);m.raycast=raw;m.renderOrder=4;E.add(m);all.push(m);return m},rA=ring(),rB=ring();
  // затемнение фона: рисуется после неба и земли, но до мотоцикла
  const dimM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{a:{value:0}},vertexShader:'varying vec2 u;void main(){u=position.xy;gl_Position=vec4(position.xy,.999,1.);}',fragmentShader:'varying vec2 u;uniform float a;void main(){gl_FragColor=vec4(mix(vec3(.018,.026,.036),vec3(.004,.006,.009),smoothstep(.2,1.5,length(u))),a);}'}),dim=new THREE.Mesh(new THREE.PlaneGeometry(2,2),dimM);dim.frustumCulled=false;dim.renderOrder=1;dim.raycast=raw;dim.visible=false;S.add(dim);
  const st={oil:1,cool:1,gas:1};let on=0,lv=1,tl=0,vt=0,wv=0,tm=0;all.forEach(q=>q.visible=false);
  // f: показывать ли, w: видимая скорость вала рад/с, ang: угол, str: такты цилиндров
- return{st,dimM,dim,update(dt,f){on+=((f.on?1:0)-on)*Math.min(1,dt*5);const v=on>.02;dim.visible=on>.01;dimM.uniforms.a.value=on*.94;if(!v){if(L.sump.visible)all.forEach(q=>q.visible=false);return}
+ return{st,dimM,dim,cyl,update(dt,f){on+=((f.on?1:0)-on)*Math.min(1,dt*5);const v=on>.02;dim.visible=on>.01;dimM.uniforms.a.value=on*.94;if(!v){if(L.sump.visible)all.forEach(q=>q.visible=false);return}
   tm+=dt;const run=f.w>.02?1:0,sp=Math.min(9,.5+f.w*.35)*run,A=k=>on*st[k];
-  for(const k of ['oil','cool','gas'])for(const d of L[k]){let a=A(k),q=sp;if(k==='oil'){a*=.95*lv;if(f.rod)a=0}if(k==='cool'){a*=f.boil?.35:.8;q*=.8}if(k==='gas'){const s=f.str[d.cyl],p=d.k<0?(s===2?1:0):(s===1?1:0);d.p=(d.p||0)+(p-(d.p||0))*Math.min(1,dt*(f.w>14?4:9));a*=(.12+.85*d.p)*run;q=sp*(.3+2.2*d.p)}d.u.a.value+=(a-d.u.a.value)*Math.min(1,dt*8);d.u.t.value+=q*dt*1.6;d.q.visible=d.u.a.value>.01}
+  for(const k of ['oil','cool','gas'])for(const d of L[k]){let a=A(k),q=sp;if(k==='oil'){a*=.95*lv;if(f.rod)a=0}if(k==='cool'){a*=f.boil?.35:.8;q*=.8}d.u.a.value+=(a-d.u.a.value)*Math.min(1,dt*8);d.u.t.value+=q*dt*1.6;d.q.visible=d.u.a.value>.01}
   if(f.boil)for(const d of L.cool){d.u.c0.value.setHex(CR);d.u.c1.value.setHex(CR);d.red=1}else for(const d of L.cool)if(d.red){d.red=0;d.u.c0.value.copy(d.c0);d.u.c1.value.copy(d.c1)}
   // плескание: маятник, который толкают ускорения
   vt+=((-f.ax*.030-tl)*95-vt*3.2)*dt;tl=Math.max(-.16,Math.min(.16,tl+vt*dt));wv+=(((f.w>1?.012:0)+Math.min(.035,Math.abs(f.bump)*.004)+Math.abs(vt)*.02)-wv)*Math.min(1,dt*4);lv+=((f.rod?.12:1)-lv)*Math.min(1,dt*.35);
@@ -45,6 +65,7 @@ function makeXray(X,V,E,T,S){
   // капли
   const ks=Math.min(1,dt*(.25+Math.min(1,f.w/9))*1.0),slow=.22+.78*Math.min(1,f.w/40);if(run&&st.oil&&!f.rod){for(let k=dt*(10+Math.min(34,f.w*2));k>Math.random();k--){const r=Math.random(),z=(Math.random()<.5?-.42:.42);if(r<.38){const s=Math.random()<.5?-1:1;drop(toE(s*(.52+.2*Math.random()),3.2,-.7+1.6*Math.random()),toE(s*.35,-.6,0),2.4)}else if(r<.8){const a=Math.random()*6.28,R=.6;drop(V(R*Math.cos(a),R*Math.sin(a),z+(Math.random()-.5)*.5),V(-Math.sin(a)*-1.5,Math.cos(a)*-1.5,(Math.random()-.5)),1.6)}else drop(toE(.22,.62,z),toE(-.25,3.6,0),.5)}}
   for(let i=0;i<N;i++){const d=P[i];if(d.l>0){const h=dt*slow*2;d.l-=h*.8;d.v.y-=5.5*h;d.p.addScaledVector(d.v,h);const fl=-1.56+.44*lv+(d.p.x+.5)*tl;if(d.p.y<fl){d.l=0}const w=Math.min(3,1+d.v.length()*.32);d_.copy(d.v).normalize();qd.setFromUnitVectors(up,d_);sc.set(1/Math.sqrt(w),w,1/Math.sqrt(w));mx.compose(d.p,qd,sc)}if(d.l<=0)mx.makeScale(0,0,0);drops.setMatrixAt(i,mx)}drops.instanceMatrix.needsUpdate=true;drops.visible=A('oil')>.3;
+  gU.a.value=A('gas');gpt.visible=gU.a.value>.01;gas(f.dA,f);
   sprays.forEach((c,k)=>{const o=f.str[k]===2&&f.u[k]<.6&&f.inj?A('gas')*.5*Math.sin(Math.min(1,f.u[k]/.6)*PI):0;c.material.opacity=o;c.visible=o>.01});
-  const g=f.gear;gm.opacity+=((g?on*.75:0)-gm.opacity)*Math.min(1,dt*8);rA.visible=rB.visible=gm.opacity>.01;if(g){const r=GR[g-1],z=-.6+(g-1)*.27;rA.position.set(-1.15,.25,z);rA.scale.set(r+.05,r+.05,1.6);rB.position.set(-2.4,.1,z);rB.scale.set(1.33-r,1.33-r,1.6)}},
+  const g=f.gear;gm.opacity+=((g?on*.75:0)-gm.opacity)*Math.min(1,dt*8);rA.visible=rB.visible=gm.opacity>.01;if(g){const q=X.GZ[g-1];rA.position.set(-1.15,.25,q.z);rA.scale.set(q.ra,q.ra,1.6);rB.position.set(-2.4,.1,q.z);rB.scale.set(q.rb,q.rb,1.6)}},
   init(){for(const d of L.cool){d.c0=d.u.c0.value.clone();d.c1=d.u.c1.value.clone()}return this}}.init()}
