@@ -2,7 +2,7 @@
 // Один и тот же код работает в AudioWorklet и, если его нет, в ScriptProcessor.
 class EngineCore{
  constructor(sr){this.sr=sr;this.t=0;this.ph=0;this.rpm=0;this.thr=0;this.pops=[];this.seed=12345;this.kick=0;const L=[.74,.83];this.c=[0,.25].map((o,k)=>{const n=Math.round(L[k]/520*sr);return{o,P:1,ch:1,lit:0,fw:new Float32Array(n),bw:new Float32Array(n),n,i:0,lp:0,lp2:0,pv:0,q:0,nz:0,burn:0}});
-  this.dc=0;this.tk=[0,0,0];this.te=0;this.n1=0;this.n2=0;this.w=0;this.st=0;this.sp=0;this.il=0;this.lope=0;this.sk=[0,1,2].map(()=>({a:0,b:0}));this.sf=1;this.pk=[0,0,0];this.hum=0;this.d1=0;this.p={rpm:0,thr:0,on:0,cut:0,start:0,open:0,skid:0,knock:0}}
+  this.dc=0;this.tk=[0,0,0];this.te=0;this.n1=0;this.n0=0;this.n3=0;this.kn=1-Math.exp(-2*Math.PI*1100/sr);this.n2=0;this.w=0;this.st=0;this.sp=0;this.il=0;this.lope=0;this.sk=[0,1,2].map(()=>({a:0,b:0}));this.sf=1;this.pk=[0,0,0];this.hum=0;this.d1=0;this.p={rpm:0,thr:0,on:0,cut:0,start:0,open:0,skid:0,knock:0}}
  r(){let x=this.seed|0;x^=x<<13;x^=x>>>17;x^=x<<5;this.seed=x;return x/2147483648}
  pop(g){this.pops.push({k:Math.abs(this.r())<.5?0:1,t:0,g})}
  // out: выпуск (в свёртку), dry: механика, впуск, шина
@@ -10,7 +10,7 @@ class EngineCore{
   for(let j=0;j<N;j++){this.rpm+=(p.rpm-this.rpm)*.0016*48000/sr;this.thr+=(p.thr-this.thr)*.002*48000/sr;const rp=Math.max(0,this.rpm),run=rp>30;
    // неравномерность хода: на холостых вал заметно «дышит» от вспышки к вспышке
    const sl=Math.max(0,1-rp/3200),wob=1+sl*.13*Math.sin(2*Math.PI*(this.ph*2)+1.1)+this.lope+.012*(this.jit||0);this.ph+=rp*wob/120*dt;if(this.ph>=1){this.ph-=1;this.lope=this.r()*sl*.035}
-   let x=0,inn=0;const n0=this.r();this.n1+=(n0-this.n1)*.35;this.n2+=(n0-this.n2)*.045;
+   let x=0,inn=0;const n0=this.r();this.n1+=(n0-this.n1)*.35;this.n2+=(n0-this.n2)*.045;this.n0+=(n0-this.n0)*this.kn;this.n3+=(this.n0-this.n3)*this.kn;
    for(const c of this.c){let q=this.ph-c.o;if(q<0)q+=1;const th=q*4*Math.PI,cs=Math.cos(th),V=1+.5*(R-1)*(1-cs+.12*Math.sin(th)**2),dV=c.V?V-c.V:0;c.V=V;let P=c.P;
     if(run){P*=1-G*dV/V;
      if(q>.5&&q<.79){const pm=.32+.68*Math.min(1,this.thr*1.15+.06*(p.on?1:0)),e=Math.sin((q-.5)/.29*Math.PI),k=Math.min(.5,e*rp*.000030*48000/sr*2+.004),d=pm-P;P+=d*k;inn+=d*e*(1+.8*this.n1);c.lit=0}
@@ -19,7 +19,7 @@ class EngineCore{
     // выпускной клапан и труба
     const b=c.bw[c.i];let A=0;if(q>.175&&q<.53){const u=(q-.175)/.355;A=Math.sin(Math.PI*u);A*=A*(u<.5?1.25:1)}
     let pv=1+b*1.9,fl=0;if(A>0&&run){const d=P-pv,s=Math.abs(d);fl=(d<0?-1:1)*Math.min(.62*Math.max(P,pv),Math.sqrt(s*(s+.12)*1.4))*A;const lim=.42*s*V/9;let dm=fl*2100*dt*(9.5/V)*1.7;if(Math.abs(dm)>s*.6)dm=Math.sign(dm)*s*.6;P-=dm}
-    if(!(P>.05))P=.05;if(P>90)P=90;c.P=P;c.q+=(fl-c.q)*a1;const turb=c.q*(this.n1*1.5+n0*.55)*Math.min(1,.25+Math.abs(c.q)*2.2);
+    if(!(P>.05))P=.05;if(P>90)P=90;c.P=P;c.q+=(fl-c.q)*a1;const aq=Math.abs(c.q),turb=c.q*this.n3*5.2*Math.min(1,aq*aq*5);
     let into=c.q*.52+turb*.55+b*(.86-.5*A);
     for(let m=this.pops.length;m--;){const o=this.pops[m];if(this.c[o.k]!==c)continue;o.t+=dt;const e=o.t/.0021;into+=o.g*(2.6*e*Math.exp(1-e)*(1+.5*this.n1)-1.1*Math.exp(-o.t/.012)*(1-Math.exp(-e))+this.n1*1.2*Math.exp(-o.t/.02));if(o.t>.12)this.pops.splice(m,1)}
     // крутизна фронта: сильная волна в трубе догоняет сама себя
@@ -27,7 +27,7 @@ class EngineCore{
     c.lp+=(y-c.lp)*aT;c.lp2+=(c.lp-c.lp2)*(p.open?.6:.32);c.bw[c.i]=-(p.open?.62:.46)*c.lp;if(++c.i>=c.n)c.i=0;x+=(p.open?.55*y+.45*c.lp:c.lp2+.55*(y-c.lp2))}
    this.dc+=(x-this.dc)*.0009;x-=this.dc;
    // механика: клапаны, цепь ГРМ, шестерни
-   let m=0;if(run){const c4=(this.ph*8)%1;if(c4<this.te){this.pk[1]=(.35+.25*Math.abs(n0))*Math.min(1,.4+rp/7000)}this.te=c4;this.pk[1]*=Math.exp(-dt/.0016);m+=this.pk[1]*(n0-this.n1)*.55;m+=(this.n1-this.n2)*.045*Math.min(1,rp/6000)*(1+.6*Math.sin(this.ph*2*Math.PI*17));this.hum+=rp/60*26*dt;if(this.hum>1)this.hum-=1;m+=Math.sin(2*Math.PI*this.hum)*.010*Math.min(1,rp/5000)*(1+.7*this.n2*8)}
+   let m=0;if(run){const c4=(this.ph*8)%1;if(c4<this.te){this.pk[1]=(.7+.5*Math.abs(n0))*Math.min(1,.35+rp/9000);this.pk[2]=0}this.te=c4;this.pk[1]*=Math.exp(-dt/.0011);this.pk[2]+=dt;m+=this.pk[1]*(Math.sin(this.pk[2]*2*Math.PI*2150)+.45*Math.sin(this.pk[2]*2*Math.PI*3380))*.045;this.hum+=rp/60*26*dt;if(this.hum>1)this.hum-=1;m+=Math.sin(2*Math.PI*this.hum)*.010*Math.min(1,rp/5000)*(1+.7*this.n2*8)}
    if(p.knock){const k2=(this.ph*2)%1;if(k2<this.tk[0])this.tk[1]=1;this.tk[0]=k2;this.tk[1]*=Math.exp(-dt/.006);this.tk[2]+=dt;m+=p.knock*this.tk[1]*(Math.sin(this.tk[2]*2*Math.PI*1130)*.5+Math.sin(this.tk[2]*2*Math.PI*2470)*.3+this.n1*.5)}
    // стартёр: вой редуктора проседает на каждом сжатии
    this.st+=((p.start?1:0)-this.st)*.0012;if(this.st>.002){const load=.5+.5*Math.sin(this.ph*4*Math.PI+.6);this.sp+=(228-46*load)*(1+this.n2*2.5)*(.4+.6*this.st)*dt;const f=this.sp%1;m+=this.st*(.16+.12*load)*(Math.sin(2*Math.PI*f)*.5+Math.sin(4*Math.PI*f+1)*.6+Math.sin(10*Math.PI*f)*.35+Math.sin(18*Math.PI*f)*.22+(this.n1-this.n2)*1.8)*(1+this.n2*4)}
