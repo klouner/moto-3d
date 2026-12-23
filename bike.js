@@ -126,6 +126,10 @@ n=part(T,SY,'Поршни','Давление газов толкает их вн
 X.pist=CZ.map(z=>{const p=node(n);p.a(cyl(.335,.42,36),mat.alu,0,.14,z);[.2,.26,.31].forEach(y=>p.a(tor(.333,.014,6,40).rotateX(PI/2),mat.dark,0,y,z));p.a(cz(.08,.5),mat.steel,0,0,z);return p.g});
 n=part(T,SY,'Шатуны','Превращают движение поршня вверх-вниз во вращение коленвала.',[3.0,1.6,0]);
 X.rods=CZ.map(z=>{const p=node(n);p.a(holed(.2,.12,.18,[]),mat.steel,0,0,z).a(holed(.14,.08,.18,[]),mat.steel,0,1.45,z).a(rb(.15,1.15,.05,.03,.012),mat.steel,0,.76,z).a(rb(.05,1.15,.13,.02,.01),mat.steel,.055,.76,z).a(rb(.05,1.15,.13,.02,.01),mat.steel,-.055,.76,z).a(holed(.135,.12,.19,[]),mat.copper,0,0,z);for(const x of S2)p.a(cyl(.035,.34,8),mat.dark,x*.18,-.02,z).a(cyl(.055,.07,6),mat.steel,x*.18,-.2,z);return p.g});
+// обломки для поломки «шатун»: верхняя половина висит на поршне, на шейке осталась только крышка, в поддоне стружка
+{const z=CZ[1];X.rodUp=node(n);X.rodUp.a(holed(.14,.08,.18,[]),mat.steel,0,0,z).a(rb(.15,.42,.05,.03,.012),mat.steel,0,-.33,z).a(rb(.05,.36,.13,.02,.01),mat.steel,.055,-.30,z).a(rb(.05,.46,.13,.02,.01),mat.steel,-.055,-.35,z).a(rb(.05,.14,.1,.02,.01),mat.steel,-.03,-.60,z,0,0,.5);X.rodUp.g.visible=false;
+ X.rodCap=node(n);X.rodCap.a(tor(.16,.045,8,20,PI*.9),mat.steel,0,0,z,0,0,PI*1.05).a(cyl(.055,.07,6),mat.steel,.18,-.2,z);X.rodCap.g.visible=false;
+ X.chips=node(n);let sd=7;const rq=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let i=0;i<22;i++){const x=-1.7+2.4*rq(),y=-1.50+.05*rq(),r=.035+.06*rq();X.chips.a(new THREE.DodecahedronGeometry(r,0).scale(1.5,.6,1),i%3?mat.steel:mat.alu,x*Math.cos(LEAN)-y*Math.sin(LEAN),x*Math.sin(LEAN)+y*Math.cos(LEAN),-.45+1.1*rq(),rq()*3,rq()*3,rq()*3)}X.chips.g.visible=false}
 n=part(T,SY,'Коленчатый вал','Собирает усилие обоих поршней и передаёт его на сцепление. Шатунные шейки разведены на 180°.',[3.4,.2,0]);
 X.crank=node(n);X.crank.a(cz(.17,2.3,24),mat.steel,0,0,.05).a(gearG(.427,26,.14,.1),mat.steel,0,0,1.14);
 X.crank.a(gearG(.18,14,.07,.05,.04),mat.gold,0,0,.98);[-.8,0,.8].forEach(z=>n.a(holed(.27,.175,.13,[]),mat.copper,0,0,z).a(holed(.33,.27,.10,[]),mat.steel,0,0,z));
