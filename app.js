@@ -14,7 +14,7 @@ const uFk={value:.5};for(const m of [mat.paint,mat.fender])VD(m,{k:'pnt',u:{uFk}
 const TIRE=mat.tyre;TIRE.roughness=.82;
 // выпуск: своя краска и нагрев
 const uHot={value:0},exM=new THREE.MeshStandardMaterial({color:0xeceef0,metalness:1,roughness:.12}),HEAT={k:'hot',u:{uHot,uTi:{value:0}},h:'uniform float uHot,uTi;',c:'float dH=smoothstep(-1.5,2.9,oP.x)*smoothstep(1.6,5.6,oP.y);{vec3 t=mix(vec3(.55,.40,.22),mix(vec3(.45,.22,.42),vec3(.18,.32,.62),smoothstep(.45,.8,dH)),smoothstep(.15,.5,dH));diffuseColor.rgb=mix(diffuseColor.rgb,t*1.25,uTi*smoothstep(.05,.3,dH)*.8);}',e:'{float t=uHot*(.35+.75*dH);totalEmissiveRadiance+=mix(vec3(1.,.05,.004),vec3(1.,.36,.06),smoothstep(.55,1.,t))*pow(smoothstep(.28,1.05,t),2.)*7.;}',r:'roughnessFactor*=.7+.6*vn(oP.xy*9.+oP.z*4.);'};VD(exM,HEAT);
-const muM=mat.black.clone();VD(muM,{k:'mu',r:'roughnessFactor*=.8+.4*vn(oP.xz*4.);'});const spM=mat.chrome.clone();VD(spM,{k:'chr',r:'roughnessFactor=.08;'});
+exM.side=THREE.DoubleSide;const muM=mat.black.clone();VD(muM,{k:'mu',r:'roughnessFactor*=.8+.4*vn(oP.xz*4.);'});const spM=mat.chrome.clone();VD(spM,{k:'chr',r:'roughnessFactor=.08;'});
 const re=(n,f,t)=>by(n).meshes.forEach(m=>{if(m.material===f)m.material=m.userData.mat=t});re('Выпускные коллекторы',mat.chrome,exM);re('Глушители',mat.chrome,exM);re('Глушители',mat.black,muM);{const w=new THREE.MeshStandardMaterial({color:0x9c120c,roughness:.5});re('Аккумулятор',mat.tail,w);re('Правый пульт',mat.tail,w)}
 mat.glass.envMapIntensity=1.5;mat.seal.roughness=.8;X.spark.forEach(m=>m.material.color.setRGB(6,2.4,.7));
 X.gc.width=X.gc.height=512;X.gt.anisotropy=8;X.root.traverse(o=>{if(o.isMesh&&o.material.map===X.gt)o.material.color.setScalar(.9)});

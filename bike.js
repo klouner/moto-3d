@@ -9,7 +9,7 @@ const mat={
  gold:M(0xb48a3c,1,.32),copper:M(0xb5663a,1,.35),plastic:M(0x222326,0,.6),glass:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.04,metalness:0,transparent:true,opacity:.22,clearcoat:1}),
  lamp:M(0xf4f1e6,0,.3,{emissive:0xfff2d0,emissiveIntensity:0}),tail:M(0x9c0f0c,0,.3,{emissive:0xff1a10,emissiveIntensity:0}),
  sigL:M(0xd9780f,0,.3,{emissive:0xff8a00,emissiveIntensity:0}),sigR:M(0xd9780f,0,.3,{emissive:0xff8a00,emissiveIntensity:0}),
- plate:M(0xe9e7e0,0,.6),blue:M(0x2c5f9e,.3,.5),fender:null,seal:M(0xc06a28,0,.6)};
+ plate:M(0xe9e7e0,0,.6),blue:M(0x2c5f9e,.3,.5),fender:null,soot:new THREE.MeshBasicMaterial({color:0x0a0807,side:THREE.DoubleSide}),seal:M(0xc06a28,0,.6)};
 mat.fender=mat.paint.clone();mat.fender.side=THREE.DoubleSide;
 // --- примитивы
 const cyl=(r,h,s=28,r2=r)=>new THREE.CylinderGeometry(r2,r,h,s);
@@ -25,6 +25,8 @@ const pipe=(p,r)=>{ // трубы с аккуратными гибами
   c.add(new THREE.LineCurve3(a,s));c.add(new THREE.QuadraticBezierCurve3(s,b,e));a=e}
  return new THREE.TubeGeometry(c,p.length*18,r,14)};
 const rod=(a,b,r,s=16,r2=r)=>{const d=b.clone().sub(a),g=cyl(r,d.length(),s,r2);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()));const m=a.clone().add(b).multiplyScalar(.5);return g.translate(m.x,m.y,m.z)};
+// труба вращения вдоль отрезка: [радиус, доля длины], стенки видны и снаружи, и внутри
+const turn=(a,b,p,s=44)=>{const d=b.clone().sub(a),L=d.length(),g=new THREE.LatheGeometry(p.map(q=>new THREE.Vector2(q[0],q[1]*L)),s);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()));return g.translate(a.x,a.y,a.z)};
 const shp=p=>{const s=new THREE.Shape();p.forEach((q,i)=>i?s.lineTo(q[0],q[1]):s.moveTo(q[0],q[1]));s.closePath();return s};
 const ext=(s,d,b=.05,seg=3)=>new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:seg,curveSegments:20}).translate(0,0,-d/2+b);
 const rr=(w,h,r)=>{const s=new THREE.Shape(),x=w/2,y=h/2;s.moveTo(-x+r,-y);s.lineTo(x-r,-y);s.absarc(x-r,-y+r,r,-PI/2,0);s.lineTo(x,y-r);s.absarc(x-r,y-r,r,0,PI/2);s.lineTo(-x+r,y);s.absarc(-x+r,y-r,r,PI/2,PI);s.lineTo(-x,-y+r);s.absarc(-x+r,-y+r,r,PI,PI*1.5);return s};
@@ -171,10 +173,10 @@ n.a(tube([pA,V(2.95,5.75,.45),V(3.02,4.7,.55),V(2.75,3.7,1.0),V(2.0,3.0,1.72),V(
 [pA,pB].forEach(p=>{n.a(cz(.3,.08,28).rotateY(PI/2),mat.steel,p.x,p.y,p.z,0,0,-LEAN);S2.forEach(s=>n.a(cz(.06,.14,6).rotateY(PI/2),mat.gold,p.x+.05,p.y+s*.3,p.z))});
 n=part(body,EXS,'Глушители','Гасят звук выхлопа. Внутри перегородки и катализатор.',[-2.4,-1.4,4],1);
 const mu=[[V(-2.2,2.86,2.05),V(-7.3,3.42,2.2)],[V(-2.2,2.12,2.05),V(-7.3,2.5,2.2)]];X.tips=[];
-mu.forEach(([a,b])=>{const at=t=>a.clone().lerp(b,t);n.a(rod(at(0),at(.14),.19,28,.36),mat.chrome).a(rod(at(.14),at(.94),.36,36),mat.black).a(rod(at(.94),at(1),.36,36,.26),mat.chrome).a(rod(at(.14),at(.16),.385,36),mat.chrome).a(rod(at(.92),at(.94),.385,36),mat.chrome);X.tips.push(at(1))});
+mu.forEach(([a,b])=>{const at=t=>a.clone().lerp(b,t);n.a(turn(a,b,[[.165,.05],[.165,0],[.19,0],[.205,.01],[.30,.09],[.36,.14]]),mat.chrome).a(turn(a,b,[[.36,.14],[.36,.94]]),mat.black).a(turn(a,b,[[.36,.94],[.352,.955],[.30,.985],[.285,1.0],[.285,1.022],[.275,1.03],[.255,1.03],[.243,1.022],[.24,.99]]),mat.chrome).a(turn(a,b,[[.24,.992],[.235,.95],[.20,.90],[.17,.74],[.001,.74]]),mat.soot).a(turn(a,b,[[.001,.10],[.165,.10],[.165,.0]].reverse().map(q=>q)),mat.soot).a(turn(a,b,[[.355,.14],[.385,.14],[.385,.16],[.355,.16]]),mat.chrome).a(turn(a,b,[[.355,.92],[.385,.92],[.385,.94],[.355,.94]]),mat.chrome);X.tips.push(at(1.02))});
 n.a(rod(V(-5.4,3.4,1.9),V(-5.4,2.5,1.85),.06),mat.steel);
 n=part(body,EXS,'Сердцевина глушителя','Перфорированная труба и перегородки, на которых звук теряет силу.',[-2.4,-3.2,4]);
-mu.forEach(([a,b])=>{n.a(rod(a.clone().lerp(b,.12),b.clone().lerp(a,.005),.14,20),mat.dark);[.3,.5,.7].forEach(t=>n.a(rod(a.clone().lerp(b,t),a.clone().lerp(b,t+.01),.33,28),mat.steel))});
+mu.forEach(([a,b])=>{n.a(turn(a,b,[[.115,.10],[.115,.10],[.14,.10],[.14,.93],[.115,.93],[.115,.10]]),mat.dark);[.3,.5,.7].forEach(t=>n.a(rod(a.clone().lerp(b,t),a.clone().lerp(b,t+.01),.33,28),mat.steel))});
 n=part(body,EXS,'Теплозащита','Перфорированный экран, чтобы не обжечь ногу о трубу.',[-.6,-.4,6]);
 n.a(rod(V(1.0,2.86,1.86),V(-1.9,2.86,2.05),.25,28),mat.black);for(let i=0;i<9;i++)n.a(cz(.05,.03,14),mat.chrome,.7-i*.3,2.86,2.13+i*.018);
 n=part(body,EXS,'Лямбда-зонд','Измеряет кислород в выхлопе, по нему блок управления подстраивает смесь.',[2.6,1.0,4]);
