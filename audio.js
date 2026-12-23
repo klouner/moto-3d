@@ -1,6 +1,6 @@
 // Звуковой тракт: мотор (engine.js) → отклик выхлопа → окраска → общий выход с эхом улицы
 let A=null;
-function audio(){if(A){A.c.resume();return}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;try{
+function audio(pre){if(A){A.c.resume();return}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;try{
  const c=new AC({latencyHint:'interactive'}),sr=c.sampleRate,gn=(v=1,to)=>{const g=c.createGain();g.gain.value=v;if(to)g.connect(to);return g},fl=(t,f,q,to,g)=>{const n=c.createBiquadFilter();n.type=t;n.frequency.value=f;if(q!=null)n.Q.value=q;if(g!=null)n.gain.value=g;if(to)n.connect(to);return n},shp=(f,to)=>{const n=c.createWaveShaper(),u=new Float32Array(2048);for(let i=0;i<2048;i++)u[i]=f((i/1023.5-1)*6);n.curve=u;n.oversample='2x';if(to)n.connect(to);const p=gn(1/6,n);return p};
  const cp=c.createDynamicsCompressor();cp.threshold.value=-9;cp.knee.value=8;cp.ratio.value=8;cp.attack.value=.004;cp.release.value=.16;cp.connect(c.destination);const out=gn(.8,cp);
  // эхо открытого места: редкие ранние отражения и короткий тёмный хвост, разные для левого и правого уха
@@ -18,7 +18,7 @@ function audio(){if(A){A.c.resume();return}const AC=window.AudioContext||window.
  let send_=null;const P={};A={c,out,send,nb,hg,hs,gr,wg,gv,eng,gS,gO,put(o){if(!send_)return;let q=null;for(const k in o)if(P[k]!==o[k])(q=q||{})[k]=P[k]=o[k];if(q)send_(q)},pop(g){send_&&send_({pop:g})}};
  const tag=document.querySelector('script[src*="engine.js"]'),url=tag?tag.src:'engine.js',spn=()=>{const e=new EngineCore(sr),n=c.createScriptProcessor(1024,1,2);n.onaudioprocess=v=>e.run(v.outputBuffer.getChannelData(0),v.outputBuffer.getChannelData(1));const sp=c.createChannelSplitter(2);n.connect(sp);sp.connect(ex,0);sp.connect(dry,1);send_=m=>m.pop?e.pop(m.pop):Object.assign(e.p,m);A.kind='sp';A.keep=n},wk=()=>{const n=new AudioWorkletNode(c,'moto-engine',{numberOfInputs:0,numberOfOutputs:2,outputChannelCount:[1,1]});n.connect(ex,0);n.connect(dry,1);send_=m=>n.port.postMessage(m);A.kind='worklet';A.keep=n};
  if(c.audioWorklet)c.audioWorklet.addModule(url).then(wk).catch(()=>c.audioWorklet.addModule(URL.createObjectURL(new Blob([EngineCore.toString()+";registerProcessor('moto-engine',class extends AudioWorkletProcessor{constructor(){super();this.e=new EngineCore(sampleRate);this.d=new Float32Array(128);this.port.onmessage=v=>{const m=v.data;if(m.pop)this.e.pop(m.pop);else Object.assign(this.e.p,m)}}process(_,o){if(o[0][0])this.e.run(o[0][0],o[1][0]||this.d);return true}})"],{type:'text/javascript'}))).then(wk)).catch(spn);else spn();
- c.resume()}catch(e){A=null}}
+ if(!pre)c.resume()}catch(e){A=null}}
 const setA=(p,v,t=.03)=>p.setTargetAtTime(v,A.c.currentTime,t);
 // хлопок рождается прямо в трубе и проходит через тот же глушитель
 function pop(){if(A)A.pop(.7+Math.random()*.9)}
