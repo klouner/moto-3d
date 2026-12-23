@@ -9,7 +9,7 @@ const mat={
  gold:M(0xb48a3c,1,.32),copper:M(0xb5663a,1,.35),plastic:M(0x222326,0,.6),glass:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.04,metalness:0,transparent:true,opacity:.22,clearcoat:1}),
  lamp:M(0xf4f1e6,0,.3,{emissive:0xfff2d0,emissiveIntensity:0}),tail:M(0x9c0f0c,0,.3,{emissive:0xff1a10,emissiveIntensity:0}),
  sigL:M(0xd9780f,0,.3,{emissive:0xff8a00,emissiveIntensity:0}),sigR:M(0xd9780f,0,.3,{emissive:0xff8a00,emissiveIntensity:0}),
- plate:M(0xe9e7e0,0,.6),blue:M(0x2c5f9e,.3,.5),fender:null,soot:new THREE.MeshBasicMaterial({color:0x0a0807,side:THREE.DoubleSide}),seal:M(0xc06a28,0,.6)};
+ plate:M(0xe9e7e0,0,.6),blue:M(0x2c5f9e,.3,.5),fender:null,liner:M(0xa9adb2,1,.22,{side:THREE.DoubleSide}),soot:new THREE.MeshBasicMaterial({color:0x0a0807,side:THREE.DoubleSide}),seal:M(0xc06a28,0,.6)};
 mat.fender=mat.paint.clone();mat.fender.side=THREE.DoubleSide;
 // --- примитивы
 const cyl=(r,h,s=28,r2=r)=>new THREE.CylinderGeometry(r2,r,h,s);
@@ -77,6 +77,7 @@ const C=V(.9,3.6),LEAN=.26,E=node(body),T=node(E);E.g.position.copy(C);T.g.rotat
 const tw=(x,y,z)=>V(C.x+x*Math.cos(LEAN)+y*Math.sin(LEAN),C.y-x*Math.sin(LEAN)+y*Math.cos(LEAN),z);
 const SY='Двигатель',CZ=[-.42,.42];
 n=part(E,SY,'Картер','Силовой корпус мотора из алюминия. Внутри вращаются коленвал и шестерни коробки, снизу собирается масло.',[0,-1.2,0],1);
+CZ.forEach(z=>{const p=V(.98*Math.sin(LEAN)+.02,1.012,z);n.a(cyl(.37,.03,36),mat.soot,p.x,p.y,p.z).a(tor(.39,.03,8,40).rotateX(PI/2),mat.steel,p.x,p.y+.005,p.z)});
 const cs=shp([[1.35,-.95],[1.5,.2],[1.25,1.0],[-.8,1.0],[-1.6,1.25],[-2.7,1.1],[-3.0,.4],[-2.75,-.85],[-1.5,-1.15],[1.0,-1.15]]);
 n.a(ext(cs,1.9,.12),mat.eng,0,0,.14);
 for(let i=0;i<9;i++)n.a(box(.05,1.5,.05),mat.eng,1.47-.02*Math.abs(i-4)*.2,-.3,-.65+i*.2);
@@ -96,12 +97,16 @@ n=part(E,SY,'Генератор','Ротор с магнитами крутит�
 X.rotor=node(n);X.rotor.a(tor(.6,.07,10,44),mat.steel,0,0,-.98).a(cz(.66,.05,40),mat.dark,0,0,-.88);
 for(let i=0;i<12;i++){const a=i*PI/6;n.a(rb(.24,.12,.16,.03,.02),mat.copper,.4*Math.cos(a),.4*Math.sin(a),-1.03,0,0,a)}
 n=part(T,SY,'Блок цилиндров','Два цилиндра в ряд, рабочий объём около 500 см³. Вокруг гильз проходит охлаждающая жидкость, рёбра добавляют площадь охлаждения.',[1.2,3.2,0],1);
-n.a(rb(1.5,1.35,2.0,.18,.08),mat.eng,0,1.55,.1);for(let i=0;i<7;i++)n.a(rb(1.78,.06,2.24,.029,.012),mat.fin,0,1.05+i*.17,.1);
+const bore=(w,d,h,R,b)=>{const s=rr(w,d,R);CZ.forEach(z=>{const p=new THREE.Path();p.absarc(0,-(z-.1),.355,0,2*PI,true);s.holes.push(p)});return ext(s,h,b).rotateX(-PI/2)};
+n.a(bore(1.5,2.0,1.35,.18,.03),mat.eng,0,1.55,.1);for(let i=0;i<7;i++)n.a(bore(1.78,2.24,.06,.1,.012),mat.fin,0,1.05+i*.17,.1);
+CZ.forEach(z=>n.a(new THREE.CylinderGeometry(.352,.352,1.36,40,1,true),mat.liner,0,1.55,z));
+X.stub=node(n);X.stub.a(holed(.2,.12,.18,[]),mat.steel,0,1.0,0).a(rb(.15,1.1,.12,.05,.02),mat.steel,0,.42,0,0,0,.12).a(rb(.13,.3,.1,.03,.02),mat.dark,.12,-.12,0,0,0,-.7);X.stub.g.position.set(.10,1.22,.62);X.stub.g.rotation.set(1.2,0,-.25);X.stub.g.visible=false;
 n=part(T,SY,'Прокладка головки','Уплотняет стык блока и головки: держит давление сгорания и не пускает антифриз в цилиндры.',[1.5,4.3,0]);
 {const s=rr(1.55,2.1,.15);CZ.forEach(z=>{const h=new THREE.Path();h.absarc(0,z-.1,.36,0,2*PI,true);s.holes.push(h)});n.a(ext(s,.05,0),mat.copper,0,2.22,.1,PI/2)}
 n=part(T,SY,'Головка блока','Здесь каналы впуска и выпуска, камеры сгорания и восемь клапанов.',[2,5.6,0],1);
 n.a(rb(1.55,.9,2.1,.14,.07),mat.eng,0,2.7,.1);for(let i=0;i<4;i++)n.a(rb(1.74,.05,2.24,.024,.01),mat.fin,0,2.4+i*.17,.1);
 for(const z of CZ){n.a(cz(.27,.3).rotateY(PI/2),mat.eng,.85,2.65,z).a(cz(.27,.35).rotateY(PI/2),mat.eng,-.88,2.8,z);}
+for(const z of CZ){n.a(cyl(.33,.02,32),mat.soot,0,2.245,z).a(cz(.19,.02,24).rotateY(PI/2),mat.soot,1.005,2.65,z).a(cz(.19,.02,24).rotateY(PI/2),mat.soot,-1.06,2.8,z)}
 n=part(T,SY,'Клапанная крышка','Закрывает распредвалы сверху и удерживает масло в головке.',[2.6,8.4,0],1);
 n.a(rb(1.5,.5,2.05,.2,.12),mat.eng,0,3.42,.1).a(rb(.5,.1,1.7,.04,.03),mat.fin,0,3.69,.1);S2.forEach(x=>S2.forEach(z=>n.a(cyl(.09,.1,6),mat.steel,x*.55,3.68,.1+z*.8)));
 for(let i=0;i<5;i++)S2.forEach(x=>n.a(box(.04,.05,1.5),mat.eng,x*(.38+i*.0),3.68,.1));
@@ -137,7 +142,7 @@ const RA=-.218,OX='Охлаждение';
 n=part(body,OX,'Радиатор','Отдаёт тепло антифриза встречному воздуху.',[4.2,-2.2,0]);
 n.a(rb(.24,2.3,1.75,.04,.02),mat.black,4.12,5.75,0,0,0,RA);
 {const g=new THREE.Group();for(let i=0;i<30;i++)n.a(box(.03,.022,1.6).translate(.135,-1.02+i*.07,0),mat.fin,4.12,5.75,0,0,0,RA);for(const s of S2)n.a(rb(.3,2.4,.16,.05,.03).translate(0,0,s*.93),mat.eng,4.12,5.75,0,0,0,RA);}
-n.a(cyl(.16,.2,20),mat.steel,4.35,6.98,.7);
+X.cap=node(n);X.cap.a(cyl(.16,.2,20),mat.steel,4.35,6.98,.7);X.cap0=new THREE.Object3D();X.cap0.position.set(4.35,6.98,.7);n.g.add(X.cap0);
 n=part(body,OX,'Вентилятор','Включается, когда мотоцикл стоит и воздуха не хватает.',[2.6,-3.4,0]);
 X.fan=node(n);X.fan.g.position.set(3.72,5.85,0);X.fan.g.rotation.z=RA;for(let i=0;i<7;i++)X.fan.a(box(.03,.5,.2).rotateY(.5).translate(0,.4,0),mat.plastic,0,0,0,i*2*PI/7);X.fan.a(cz(.17,.16).rotateY(PI/2),mat.black);
 n.a(tor(.72,.05,8,40).rotateY(PI/2),mat.plastic,3.72,5.85,0,0,0,RA);
@@ -173,10 +178,10 @@ n.a(tube([pA,V(2.95,5.75,.45),V(3.02,4.7,.55),V(2.75,3.7,1.0),V(2.0,3.0,1.72),V(
 [pA,pB].forEach(p=>{n.a(cz(.3,.08,28).rotateY(PI/2),mat.steel,p.x,p.y,p.z,0,0,-LEAN);S2.forEach(s=>n.a(cz(.06,.14,6).rotateY(PI/2),mat.gold,p.x+.05,p.y+s*.3,p.z))});
 n=part(body,EXS,'Глушители','Гасят звук выхлопа. Внутри перегородки и катализатор.',[-2.4,-1.4,4],1);
 const mu=[[V(-2.2,2.86,2.05),V(-7.3,3.42,2.2)],[V(-2.2,2.12,2.05),V(-7.3,2.5,2.2)]];X.tips=[];
-mu.forEach(([a,b])=>{const at=t=>a.clone().lerp(b,t);n.a(turn(a,b,[[.165,.05],[.165,0],[.19,0],[.205,.01],[.30,.09],[.36,.14]]),mat.chrome).a(turn(a,b,[[.36,.14],[.36,.94]]),mat.black).a(turn(a,b,[[.36,.94],[.352,.955],[.30,.985],[.285,1.0],[.285,1.022],[.275,1.03],[.255,1.03],[.243,1.022],[.24,.99]]),mat.chrome).a(turn(a,b,[[.24,.992],[.235,.95],[.20,.90],[.17,.74],[.001,.74]]),mat.soot).a(turn(a,b,[[.001,.10],[.165,.10],[.165,.0]].reverse().map(q=>q)),mat.soot).a(turn(a,b,[[.355,.14],[.385,.14],[.385,.16],[.355,.16]]),mat.chrome).a(turn(a,b,[[.355,.92],[.385,.92],[.385,.94],[.355,.94]]),mat.chrome);X.tips.push(at(1.02))});
+X.muf=[];X.muc=[];mu.forEach(([a,b])=>{const at=t=>a.clone().lerp(b,t),h=node(n);X.muf.push(h);h.a(turn(a,b,[[.165,.05],[.165,0],[.19,0],[.205,.01],[.30,.09],[.36,.14]]),mat.chrome).a(turn(a,b,[[.36,.14],[.36,.94]]),mat.black).a(turn(a,b,[[.36,.94],[.352,.955],[.30,.985],[.285,1.0],[.285,1.022],[.275,1.03],[.255,1.03],[.243,1.022],[.24,.99]]),mat.chrome).a(turn(a,b,[[.24,.992],[.235,.95],[.20,.90],[.17,.74],[.001,.74]]),mat.soot).a(turn(a,b,[[.001,.10],[.165,.10],[.165,.0]].reverse().map(q=>q)),mat.soot).a(turn(a,b,[[.355,.14],[.385,.14],[.385,.16],[.355,.16]]),mat.chrome).a(turn(a,b,[[.355,.92],[.385,.92],[.385,.94],[.355,.94]]),mat.chrome);X.tips.push(at(1.02))});
 n.a(rod(V(-5.4,3.4,1.9),V(-5.4,2.5,1.85),.06),mat.steel);
 n=part(body,EXS,'Сердцевина глушителя','Перфорированная труба и перегородки, на которых звук теряет силу.',[-2.4,-3.2,4]);
-mu.forEach(([a,b])=>{n.a(turn(a,b,[[.115,.10],[.115,.10],[.14,.10],[.14,.93],[.115,.93],[.115,.10]]),mat.dark);[.3,.5,.7].forEach(t=>n.a(rod(a.clone().lerp(b,t),a.clone().lerp(b,t+.01),.33,28),mat.steel))});
+mu.forEach(([a,b])=>{const h=node(n);X.muc.push(h);h.a(turn(a,b,[[.115,.10],[.115,.10],[.14,.10],[.14,.93],[.115,.93],[.115,.10]]),mat.dark);[.3,.5,.7].forEach(t=>h.a(rod(a.clone().lerp(b,t),a.clone().lerp(b,t+.01),.33,28),mat.steel))});
 n=part(body,EXS,'Теплозащита','Перфорированный экран, чтобы не обжечь ногу о трубу.',[-.6,-.4,6]);
 n.a(rod(V(1.0,2.86,1.86),V(-1.9,2.86,2.05),.25,28),mat.black);for(let i=0;i<9;i++)n.a(cz(.05,.03,14),mat.chrome,.7-i*.3,2.86,2.13+i*.018);
 n=part(body,EXS,'Лямбда-зонд','Измеряет кислород в выхлопе, по нему блок управления подстраивает смесь.',[2.6,1.0,4]);
@@ -192,7 +197,7 @@ const RW=part(SW,WH,'Заднее колесо','Обод на стальных 
 RW.p.n.g.position.copy(RAX);X.rw=RW.g;
 const tread=(()=>{const c=document.createElement('canvas');c.width=128;c.height=256;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,256);x.strokeStyle='#000';x.lineCap='round';x.lineWidth=7;for(const s of [0,1]){x.save();if(s){x.translate(0,256);x.scale(1,-1)}for(const o of [-128,0,128]){x.beginPath();x.moveTo(10,o+20+s*60);x.quadraticCurveTo(60,o+30+s*60,110,o+90+s*60);x.stroke()}x.restore()}x.fillStyle='#000';x.fillRect(0,124,128,8);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(22,1);t.anisotropy=4;return t})();
 mat.tyre=M(0x232325,0,.88,{bumpMap:tread,bumpScale:.03});
-const tyre=(R,rim,w)=>{const p=[];for(let i=0;i<=30;i++){const a=PI*i/30,s=Math.sin(a),c=-Math.cos(a);p.push([rim-.05+(R-rim+.05)*s**.75,w*Math.sign(c)*Math.abs(c)**.85*(1+.12*Math.sin(2*a)**2)])}p.unshift([rim+.05,-w*.77]);p.push([rim+.05,w*.77]);const g=lathe(p,72);return g.rotateX(PI/2)};
+const tyre=(R,rim,w)=>{const p=[];for(let i=0;i<=30;i++){const a=PI*i/30,s=Math.sin(a),c=-Math.cos(a);p.push([rim-.05+(R-rim+.05)*s**.75,w*Math.sign(c)*Math.abs(c)**.85*(1+.12*Math.sin(2*a)**2)])}p.unshift([rim+.05,-w*.77]);p.push([rim+.05,w*.77]);const T_=.13,q=[];for(let i=p.length-1;i>=0;i--){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;q.push([Math.max(rim+.05,p[i][0]-dy/l*T_),Math.max(-w,Math.min(w,p[i][1]+dx/l*T_))])}p.push(...q,p[0].slice());const g=lathe(p,72);return g.rotateX(PI/2)};
 function wheel(w,rim,ww,hub){w.a(lathe([[rim+.08,-ww*.8],[rim+.1,-ww*.72],[rim-.08,-ww*.62],[rim-.2,-ww*.25],[rim-.2,ww*.25],[rim-.08,ww*.62],[rim+.1,ww*.72],[rim+.08,ww*.8]],72).rotateX(PI/2),mat.rimm);
  w.a(cz(.34,hub*2*.62,30),mat.alu).a(cz(.52,.08,30),mat.alu,0,0,-hub*.62).a(cz(.52,.08,30),mat.alu,0,0,hub*.62);
  for(let i=0;i<40;i++){const s=i%2?1:-1,a=i/40*2*PI,d=(i%4<2?1:-1)*.62,r=rim-.17;w.a(rod(V(.46*Math.cos(a+d),.46*Math.sin(a+d),s*hub*.62),V(r*Math.cos(a),r*Math.sin(a),s*.04),.022,6),mat.chrome);w.a(rod(V(r*Math.cos(a),r*Math.sin(a),s*.04),V((r-.16)*Math.cos(a+d*.04),(r-.16)*Math.sin(a+d*.04),s*.07),.04,6),mat.gold)}
