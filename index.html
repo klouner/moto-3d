@@ -53,7 +53,7 @@ input[type=color]{width:34px;height:34px;padding:0;border:0;border-radius:8px;ba
 #info{position:fixed;left:16px;bottom:206px;width:min(380px,calc(100% - 32px));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;z-index:3}
 #info h2{font:600 19px/1.2 Oswald,Impact,sans-serif;margin:0 44px 4px 0}#info p{margin:0 0 10px;font-size:15px}#cl{position:absolute;right:4px;top:2px;border:0;background:none;font-size:22px}
 #dash{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left));background:linear-gradient(rgb(12 12 14/0),rgb(12 12 14/.75) 45%);z-index:2;pointer-events:none}
-#dw{max-width:760px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:12px;align-items:stretch}#dw button{pointer-events:auto}
+#dw{max-width:760px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:12px;align-items:stretch}#dw button{pointer-events:auto}#dash,#dash *{touch-action:none}
 #g{display:grid;align-content:space-between;gap:8px}
 #num{display:flex;align-items:baseline;gap:14px;font:600 32px/1 Oswald,Impact,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px #000}#num small{font:400 13px/1 "Golos Text",sans-serif;color:var(--dim)}#num>span{white-space:nowrap}
 #bar{height:8px;border-radius:4px;background:linear-gradient(90deg,rgb(255 255 255/.2) 87%,rgb(255 90 43/.7) 87%);overflow:hidden;position:relative}#bar i{position:absolute;inset:0;background:var(--ink);transform-origin:left;transform:scaleX(0)}
@@ -71,5 +71,5 @@ input[type=color]{width:34px;height:34px;padding:0;border:0;border-radius:8px;ba
 <button id="gas" aria-label="Газ, удерживайте"><i id="gi"></i><span>Газ</span></button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
-<script src="bike.js?v=5"></script><script src="audio.js?v=5"></script><script src="stage.js?v=5"></script><script src="app.js?v=5"></script>
+<script src="bike.js?v=6"></script><script src="ir.js?v=6"></script><script src="engine.js?v=6"></script><script src="audio.js?v=6"></script><script src="stage.js?v=6"></script><script src="app.js?v=6"></script>
 </body></html>
