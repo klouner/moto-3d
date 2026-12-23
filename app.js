@@ -148,7 +148,7 @@ view.addEventListener('contextmenu',e=>e.preventDefault());function release(){re
 addEventListener('keydown',e=>{if(/INPUT/.test(e.target.tagName))return;const k=e.code;if(k==='KeyW'||(k==='Space'&&(e.target===document.body||e.target===view||e.target===GB))){e.preventDefault();audio();kg=1}else if(e.repeat)return;else if(k==='KeyS')kb=1;else if(k==='KeyB'){audio();K.burn=1;endAsm();if(!s.on&&s.crank<=0&&!dead()){s.crank=.6;ui()}}else if(k==='KeyE')start();else if(k==='KeyK')setKino(!kino);else if(k==='ArrowUp'){e.preventDefault();gear(1)}else if(k==='ArrowDown'){e.preventDefault();gear(-1)}else if(k==='Escape'){if(kino)setKino(false);closeP();endAsm();if(quiz)stopQuiz();select(null)}});
 addEventListener('keyup',e=>{if(e.code==='KeyW'||e.code==='Space')kg=0;if(e.code==='KeyS')kb=0;if(e.code==='KeyB')K.burn=0});
 // ---------- износ и поломки
-const D0=()=>({T:78,P:0,ti:0,red:0,mf:0,c:0,cl:0,ri:0,boil:0,pipe:0,muf:0,seiz:0,rod:0,tire:0,chain:0,clu:0,wheel:0,age:0,fire:0,dr:0,lock:0}),D=D0();let wear=1;try{wear=localStorage.getItem('moto-wear')==='0'?0:1}catch(e){}
+const D0=()=>({T:78,P:0,ti:0,red:0,mf:0,c:0,cl:0,ri:0,boil:0,pipe:0,muf:0,seiz:0,rod:0,tire:0,chain:0,clu:0,wheel:0,age:0,rec:0,wn:0,fire:0,dr:0,lock:0}),D=D0();let wear=1;try{wear=localStorage.getItem('moto-wear')==='0'?0:1}catch(e){}
 const BK={boil:['Закипел мотор','Антифриз перегрелся, паром выбило крышку радиатора','кипит'],pipe:['Прогорела труба','Металл раскалился и его пробило на изгибе','труба'],muf:['Отвалился глушитель','Хлопки в выпуске и вибрация порвали крепление','глушитель'],seiz:['Мотор заклинил','Масло сгорело, поршни приварились к цилиндрам','клин'],rod:['Шатун пробил блок','Отсечка порвала болты шатуна, масло вспыхнуло на горячем выпуске','шатун'],tire:['Лопнула шина','Протектор стёрся до корда','шина'],wheel:['Отвалилось колесо','Голый обод разбило о дорогу, гайку оси сорвало','колесо'],chain:['Порвалась цепь','Не пережила рывков. Мотор крутит, а колесо нет','цепь'],clu:['Сгорело сцепление','Диски буксовали и спеклись. Обороты есть, тяги нет','сцепление']},BKK=Object.keys(BK);
 const dead=()=>D.seiz||D.rod,cut_=()=>D.clu||D.chain||D.wheel,anyB=()=>BKK.some(k=>D[k]);
 const say=(t,u,ms=4200)=>{cap(t,ms);if(u){$('cap').className='up';$('cap').append(el('small',u))}};
@@ -203,8 +203,8 @@ let rep=null;function repair(q){if(back)back=null;const f=[];const on=(k,...n)=>
  if(!q){const L=[...new Set(f)].map(by).filter(Boolean);L.forEach(p=>p.k=0);rep={L,t:0};say('Починили','Можно ломать заново',2200);if(s.mode==='full'&&!kino&&!open)go2('Три четверти')}ui()}
 function doBreak(k){audio();if(s.mode!=='full')mode('full');if(D[k]||dead())repair(1);if(['pipe','clu','rod','seiz','boil'].includes(k)&&!s.on){s.on=true;s.rpm=k==='rod'?8800:4200}if(k==='pipe'||k==='rod')s.hot=.95;brkIt(k)}
 function wearSim(dt,bn,r){const run=s.on&&s.mode!=='boom'&&!asm;D.age+=dt;D.dr=mv(D.dr,D.wheel?2.0:D.tire?1.0:0,dt*(D.wheel?9:16));if(D.lock&&s.v<.15)D.lock=0;
- const load=run?s.thr*Math.min(1,r*r/62):0,air=s.v/(s.v+9)*(D.boil?.35:1),eq=(run?88:30)+(D.boil?34:0)+78*load*(1-air*.92);D.T+=(eq-D.T)*dt/(eq>D.T?14:run?9:30);if(!wear&&!D.boil)D.T=Math.min(D.T,112);
- if(!wear||!run)return;const V_=s.rpm>8500&&!bn;if(D.T>118)brkIt('boil');
+ const load=run?s.thr*Math.min(1,r*r/62):0,air=s.v/(s.v+9)*(D.boil?.35:1),eq=(run?88:30)+(D.boil?34:0)+78*load*(1-air*.60)+(run&&s.rpm>8650&&s.v>3?75:0)+(run&&s.g>2&&s.thr>.6&&s.rpm<6200?55:0);D.T+=(eq-D.T)*dt/(eq>D.T?14+9*air:run?10-3*air:30);if(!wear&&!D.boil)D.T=Math.min(D.T,112);
+ if(s.on&&s.v*3.6>=150&&!D.rec){D.rec=1;if(!anyB())say('150 км/ч!',wear?'Следи за температурой: газ в пол мотор долго не выдержит':'')}if(!wear||!run)return;if(D.T>112&&!D.wn&&!D.boil&&s.v>3){D.wn=1;say('Мотор перегревается','Сбрось газ на пару секунд, пусть остынет',2600)}if(D.T<102)D.wn=0;if(s.hot<.6)D.P=Math.max(0,D.P-dt*.5);const V_=s.rpm>8500&&!bn;if(D.T>118)brkIt('boil');
  if(s.hot>.75&&!D.pipe&&(D.P+=dt*Math.min(1,(s.hot-.7)*4))>13)return brkIt('pipe');
  if(bn&&s.burn>.4&&!D.tire&&(D.ti+=dt)>12)return brkIt('tire');
  if(V_){D.red+=dt;if(!D.muf&&D.red>5.5)return brkIt('muf');if(D.red>11)return brkIt('rod')}else D.red=Math.max(0,D.red-dt*.15);
@@ -225,7 +225,7 @@ function dmgFx(dt){if(!dt)return;stepDeb(dt);stepRope(dt);if(rep){rep.t+=dt;let 
  if(D.lock&&s.v>.5){for(let k=70*dt;k>Math.random();k--)G.emit(-7.4+rn(.4),.35,rn(.5),-s.v*6,2+Math.random()*3,rn(4),1.6,1,5,.18);s.mark=0}
  const gr=D.tire&&(s.v>1||s.burn>.3)?Math.min(1,s.v/8+s.burn):0;if(gr){const x=D.wheel?-7.3:-7.3;for(let k=(D.wheel?150:90)*gr*dt;k>Math.random();k--)spk(x,.12+s.gR,D.wheel&&Math.random()<.5?1.3:rn(.3),1,-30-s.v*4)}
  if(A){setA(A.hs.gain,D.boil&&D.T>95?.10*Math.min(1,(D.T-92)/20)+(D.age<1.2?.2:0):0,.08);setA(A.gr.gain,gr*.9,.04);}}
-let ct_=0;function chip(){const a=anyB(),h=D.T>104&&s.on||D.boil&&D.T>100;$('dmg').hidden=!(a||h);if(!a&&!h)return;const L=BKK.filter(k=>D[k]).map(k=>BK[k][2]),n=L.length;$('dmt').textContent=[h?`Мотор ${Math.round(D.T)}°`:'',...(n>(h?1:3)?[n+(n<5?' поломки':' поломок')]:L)].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase());$('dmt').className=D.T>116&&s.on?'hot':'';$('fix').hidden=!a}
+let ct_=0;function chip(){const a=anyB(),h=(D.T>104||s.v>3)&&s.on||D.boil&&D.T>100;$('dmg').hidden=!(a||h);if(!a&&!h)return;const L=BKK.filter(k=>D[k]).map(k=>BK[k][2]),n=L.length;$('dmt').textContent=[h?`Мотор ${Math.round(D.T)}°`:'',...(n>(h?1:3)?[n+(n<5?' поломки':' поломок')]:L)].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase());$('dmt').className=D.T>110&&s.on?'hot':'';$('fix').hidden=!a}
 // ---------- физика
 const mv=(a,b,r)=>a+(b-a)*Math.min(1,r);
 // кочки: чем медленнее едем, тем выше и длиннее; на скорости остаётся мелкая рябь
@@ -236,7 +236,7 @@ function roadSim(dt){const go=s.boom<.02&&!asm&&s.jack<.05,v=go?s.v*10:0;s.rd=mv
 function sim(dt){const v0=s.v,bn=(K.burn||(((kb||K.brk)&&(kg||K.gas>.3))&&s.g&&s.v<2&&s.on))&&!dead()&&!cut_();s.gas=K.burn?(s.on?.93:0):Math.max(kg,K.gas);s.brk=bn?1:Math.max(kb,K.brk);s.thr=mv(s.thr,s.gas,dt*14);s.shift=Math.max(0,s.shift-dt);s.burn=mv(s.burn,bn&&s.on&&s.jack<.15&&s.stand<.15?1:0,dt*(bn?5:3.2));if(bn){s.standT=0}
  if(s.crank>0){s.rpm=mv(s.rpm,260+60*Math.sin(ta*30),dt*12);s.crank-=dt;if(s.crank<=0){s.on=true;s.rpm=1700;ui()}}
  const idle=1250+25*Math.sin(ta*7)+18*Math.sin(ta*11.3);if(s.rpm>8900&&!s.cut){s.cut=.05;if(Math.random()<.45){flame(.6+Math.random()*.5);pop()}}s.cut=Math.max(0,s.cut-dt);
- const r=s.rpm/1000,tq=r<1?.8:(.86+.14*Math.sin(Math.min(1,(r-1)/5.5)*Math.PI/2))*(r>7.5?1-(r-7.5)*.16:1),drive=s.on&&!s.cut?s.thr*tq*(D.T>132?Math.max(.3,1-(D.T-132)/24):1):0;wearSim(dt,bn,r);
+ const r=s.rpm/1000,tq=r<1?.8:(.86+.14*Math.sin(Math.min(1,(r-1)/5.5)*Math.PI/2))*(r>7.5?1-(r-7.5)*.16:1),drive=s.on&&!s.cut?s.thr*tq*(D.T>132?Math.max(.3,.73-(D.T-132)/24):1-Math.max(0,D.T-101)*.0085):0;wearSim(dt,bn,r);
  if(s.burn>.3&&bn){s.v=mv(s.v,0,dt*8);s.rpm=mv(s.rpm,2600+6000*s.thr+260*Math.sin(ta*9),dt*3.2);if(s.cut)s.rpm-=200*Math.random();s.vb=mv(s.vb,s.rpm/60*2*Math.PI*.32/(2.1*PRI*FIN),dt*6)}
  else{s.vb=mv(s.vb,0,dt*3.5);const w2=RAT[s.g]*PRI*FIN,wr=s.g?s.v/(2*Math.PI*.32)*60*w2:0;let F=0;const op=!s.g||s.shift>0||s.useJ&&s.jack<.6&&s.g||(s.rpm<1700&&wr<1700&&s.thr<.06)||cut_();
  if(op||!s.on){if(s.crank<=0){if(s.on){s.rpm+=(drive*17000-(s.rpm>idle?900+s.rpm*.55:0))*dt;if(s.rpm<idle)s.rpm=mv(s.rpm,idle,dt*7)}else s.rpm=Math.max(0,s.rpm-(2600+s.rpm*.8)*dt)}}
@@ -247,7 +247,7 @@ function sim(dt){const v0=s.v,bn=(K.burn||(((kb||K.brk)&&(kg||K.gas>.3))&&s.g&&s
   let c=g-s[z];const gp=s['_'+p]??g,cd=(g-gp)/dt+s[q];s['_'+p]=g;s[q]+=((t-c)*120-cl(cd,-22,22)*(cd>0?7:11))*dt;s[z]-=s[q]*dt;c=g-s[z];if(c<lo){s[z]=g-lo;s[q]=Math.max(0,s[q]);c=lo}if(c>hi){s[z]=g-hi;s[q]=Math.min(0,s[q]);c=hi}s[p]=c}}
  s.stand=mv(s.stand,s.standT,dt*5);s.jack=mv(s.jack,s.useJ&&!bn&&s.burn<.2&&s.stand<.3?1:0,dt*4);s.steer=mv(s.steer,s.steerT+(s.standT&&!s.steerT?.22:0)+(s.burn*.10*Math.sin(ta*3.1))+(calm?0:s.rd*.014*Math.sin(ta*1.9)),dt*6);s.boom=mv(s.boom,s.boomT,dt*4.5);
  if(s.on&&s.thr<.04&&s.rpm>4200&&Math.random()<dt*9){pop();if(Math.random()<.6)flame(.5+Math.random()*.6)}
- s.hot=cl(s.hot+(s.on?(s.thr*r*r*.0042*(s.v||s.burn>.3?1.15:1)):0)*dt*3.2-(s.hot*.05+.003)*dt,0,1);s.tire=mv(s.tire,s.burn>.4?1:0,dt*(s.burn>.4?1.0:.25));s.mark=cl(s.mark+s.burn*dt*.28-dt*.004,0,1);}
+ s.hot=cl(s.hot+(s.on?(s.thr*r*r*.0042*(s.v||s.burn>.3?1.15:1)):0)*dt*3.2-(s.hot*(.05+1.9*s.v/(s.v+9))+.003)*dt,0,1);s.tire=mv(s.tire,s.burn>.4?1:0,dt*(s.burn>.4?1.0:.25));s.mark=cl(s.mark+s.burn*dt*.28-dt*.004,0,1);}
 function sound(){if(!A)return;const q=D.pipe||D.muf?1:0,v=s.v,rd=s.rd;A.put({rpm:Math.round(s.rpm*(sm>0?.5:1)),thr:+s.thr.toFixed(2),on:s.on?1:0,cut:s.cut?1:0,start:s.crank>0?1:0,open:q,skid:+Math.max(s.burn*(D.tire?0:1),D.lock?Math.min(1,v*.12):0).toFixed(2),knock:D.red>7&&s.on?1:0});if(A.q!==q){A.q=q;setA(A.gO.gain,q*1.25,.03);setA(A.gS.gain,1-q,.03)}setA(A.wg.gain,Math.min(.4,v*v*.0004),.15);setA(A.gv.gain,rd*Math.min(.12,v*.006),.1)}
 // ---------- кинематика
 const FR=.334,RL=1.45,q=new THREE.Object3D();
