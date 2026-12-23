@@ -1,0 +1,50 @@
+// Рентген: масло, антифриз, воздух и выхлоп внутри мотора. Всё, что течёт, живёт здесь.
+function makeXray(X,V,E,T,S){
+ const PI=Math.PI,body=X.body,L={oil:[],cool:[],gas:[]},all=[],raw=()=>{};
+ const VS='varying vec2 u;varying vec3 n,v;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}';
+ // поток в канале: стенка светится по краю, внутри бегут сгустки
+ const flow=(k,parent,pts,r,c0,c1,o={})=>{const cv=new THREE.CatmullRomCurve3(pts,false,'catmullrom',.35),len=cv.getLength(),g=new THREE.TubeGeometry(cv,Math.ceil(len*9)+6,r,10),m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0},a:{value:0},len:{value:len/(o.w||.42)},c0:{value:new THREE.Color(c0)},c1:{value:new THREE.Color(c1)},g:{value:o.g||1},hz:{value:o.hz||0}},vertexShader:VS,fragmentShader:'varying vec2 u;varying vec3 n,v;uniform float t,a,len,g,hz;uniform vec3 c0,c1;float h(float x){return fract(sin(x*127.1)*43758.5);}void main(){float x=u.x*len-t,i=floor(x),f=fract(x);float b=mix(h(i),h(i+1.),f*f*(3.-2.*f));float y=smoothstep(.25,.95,b);float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.6);float e=mix(1.,smoothstep(0.,.08,u.x)*smoothstep(1.,.75,u.x),hz);vec3 c=mix(c0,c1,smoothstep(.1,.9,u.x));gl_FragColor=vec4(c*(.55+1.1*y+.5*rim)*g,a*e*(.30+.55*y+.25*rim));}'}),q=new THREE.Mesh(g,m);q.raycast=raw;q.renderOrder=3;parent.add(q);const d={q,u:m.uniforms,k:o.k||1,cyl:o.cyl};L[k].push(d);all.push(q);return d};
+ const OIL=0xe8920c,OL2=0xffb52e;
+ // ---- масло: приёмник → насос → фильтр → магистраль → коренные шейки → головка
+ flow('oil',E,[V(-.5,-1.42,.1),V(-.42,-1.15,.32),V(-.2,-.98,.62)],.07,OIL,OL2);
+ flow('oil',E,[V(-.05,-.98,.68),V(.55,-1.0,.55),V(1.1,-.72,.15),V(1.62,-.5,-.1)],.06,OL2,OL2);
+ flow('oil',E,[V(1.62,-.38,-.2),V(1.2,-.55,-.42),V(.72,-.74,-.62),V(.66,-.74,-.3),V(.66,-.74,.95)],.06,OL2,OL2);
+ for(const z of [-.82,0,.82])flow('oil',E,[V(.66,-.72,z),V(.42,-.5,z),V(.12,-.2,z)],.042,OL2,OL2);
+ flow('oil',T,[V(.74,-.45,-.84),V(.80,.4,-.86),V(.80,2.2,-.86),V(.62,3.05,-.84),V(.4,3.36,-.8)],.045,OL2,OL2);
+ for(const s of [-1,1])flow('oil',T,[V(s<0?.4:.4,3.36,-.8),V(s*.4,3.40,-.78),V(s*.4,3.38,-.4),V(s*.4,3.38,1.0)],.05,OL2,OIL);
+ // поддон: уровень качается от разгона, торможения и кочек
+ const oU={tl:{value:0},wv:{value:0},t:{value:0},lv:{value:1},hot:{value:0},a:{value:0}};{const g=new THREE.BoxGeometry(2.86,1,1.36,28,1,12).translate(0,.5,0),m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:oU,vertexShader:'uniform float tl,wv,t,lv;varying vec3 n,v;varying float y;void main(){vec3 p=position;y=p.y;float hh=.44*lv;p.y*=max(.01,hh+p.x*tl*step(.5,y)+wv*(sin(p.x*5.+t*7.)+sin(p.z*7.-t*9.))*.5*step(.5,y));vec4 q=modelViewMatrix*vec4(p,1.);vec3 nn=normal;if(normal.y>.5)nn=normalize(vec3(-tl-wv*2.5*cos(p.x*5.+t*7.),1.,-wv*3.5*cos(p.z*7.-t*9.)));n=normalize(normalMatrix*nn);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}',fragmentShader:'uniform float hot,a;varying vec3 n,v;varying float y;void main(){vec3 N=normalize(n),W=normalize(v);float f=pow(1.-abs(dot(N,W)),2.);vec3 r=reflect(-W,N);float s=pow(max(0.,r.y*.8+r.x*.3+.2),18.);vec3 c=mix(mix(vec3(.42,.17,.01),vec3(.95,.52,.06),y),vec3(.10,.05,.02),hot);gl_FragColor=vec4(c*(.8+.9*f)+vec3(1.,.85,.6)*s*.8,a*(.40+.45*f));}'}),q=new THREE.Mesh(g,m);q.position.set(-.5,-1.56,.1);q.raycast=raw;q.renderOrder=3;E.add(q);all.push(q);L.sump=q}
+ // капли: стекают из головки, срываются с коленвала, бьют из форсунок под поршни
+ const N=110,dm=new THREE.MeshStandardMaterial({color:0xd98408,roughness:.12,metalness:.1,emissive:0x7a3c00,emissiveIntensity:.8}),drops=new THREE.InstancedMesh(new THREE.SphereGeometry(.036,8,6),dm,N),P=Array.from({length:N},()=>({l:0,p:V(0,0),v:V(0,0)}));drops.frustumCulled=false;drops.raycast=raw;E.add(drops);all.push(drops);const mx=new THREE.Matrix4(),qd=new THREE.Quaternion(),sc=V(1,1,1),up=V(0,1,0),d_=V(0,0),LE=.26,toE=(x,y,z)=>V(x*Math.cos(LE)+y*Math.sin(LE),-x*Math.sin(LE)+y*Math.cos(LE),z);let di=0;
+ const drop=(p,v,l)=>{const d=P[di=(di+1)%N];d.p.copy(p);d.v.copy(v);d.l=l};
+ // ---- антифриз: насос → рубашка → головка → верхний шланг → радиатор → нижний шланг
+ const CB=0x1fb8ff,CR=0xff4a1c,CM=0xffa03a;
+ for(const z of [-.42,.42])for(const a of [0,1,2,3]){const r=.44,A=a*PI/2+.5,p=[];for(let i=0;i<=7;i++){const t=i/7;p.push(V(r*Math.cos(A+t*2.4),.95+t*1.75,z+r*Math.sin(A+t*2.4)))}flow('cool',T,p,.05,CB,CM)}
+ flow('cool',T,[V(-.55,2.72,-.9),V(0,2.95,-.9),V(.3,2.72,-1.0)],.07,CM,CR);
+ const hA=X.hoseA,hB=X.hoseB;flow('cool',body,[...hA].reverse(),.09,CR,CR);flow('cool',body,hB,.09,CB,CB);
+ {const c=V(4.12,5.75),A=-.218,at=(y,z)=>V(c.x-y*Math.sin(A),c.y+y*Math.cos(A),z);for(let i=0;i<7;i++){const z=-.78+i*.26;flow('cool',body,[at(1.05,z),at(.3,z),at(-.4,z),at(-1.05,z)],.05,CR,CB)}flow('cool',body,[at(1.12,-.82),at(1.12,0),at(1.12,.82)],.06,CR,CR);flow('cool',body,[at(-1.12,.82),at(-1.12,0),at(-1.12,-.82)],.06,CB,CB)}
+ // ---- газы: воздух через фильтр и заслонку, бензин из форсунки, выхлоп по трубам
+ const tw=(x,y,z)=>{const q=toE(x,y,z);return V(q.x+.9,q.y+3.6,z)};
+ [.42,-.42].forEach((z,k)=>{flow('gas',body,[V(-3.2,6.45,z),V(-2.2,6.45,z),V(-.9,6.45,z),tw(-1.0,2.82,z),tw(-.5,2.72,z),tw(-.22,2.38,z)],.15,0x3f8cff,0x8fc2ff,{cyl:k,k:-1,w:.7});
+  flow('gas',body,[...X.exh[k]],.13,0xff8420,0xa8683c,{cyl:k,k:2,w:.9,g:1.3});
+  const [a,b]=X.mufA[k];flow('gas',body,[a.clone(),a.clone().lerp(b,.5),b.clone().lerp(a,-.06)],.15,0x8f867c,0x55524e,{cyl:k,k:2,w:.9,hz:1})});
+ const sprays=[.42,-.42].map((z,k)=>{const m=new THREE.MeshBasicMaterial({color:0xffd45a,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),c=new THREE.Mesh(new THREE.ConeGeometry(.13,.55,18,1,true).translate(0,-.275,0),m),p=V(.13,6.6,z),t=tw(-.55,2.72,z);c.position.copy(p);c.quaternion.setFromUnitVectors(V(0,-1,0),t.sub(p).normalize());c.raycast=raw;c.renderOrder=4;body.add(c);all.push(c);return c});
+ // включённая пара шестерён светится
+ const gm=new THREE.MeshBasicMaterial({color:0xff7a22,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),ring=()=>{const m=new THREE.Mesh(new THREE.TorusGeometry(1,.035,8,64),gm);m.raycast=raw;m.renderOrder=4;E.add(m);all.push(m);return m},rA=ring(),rB=ring(),GR=[.36,.45,.53,.59,.63,.67];
+ // затемнение фона: рисуется после неба и земли, но до мотоцикла
+ const dimM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{a:{value:0}},vertexShader:'varying vec2 u;void main(){u=position.xy;gl_Position=vec4(position.xy,.999,1.);}',fragmentShader:'varying vec2 u;uniform float a;void main(){gl_FragColor=vec4(mix(vec3(.018,.026,.036),vec3(.004,.006,.009),smoothstep(.2,1.5,length(u))),a);}'}),dim=new THREE.Mesh(new THREE.PlaneGeometry(2,2),dimM);dim.frustumCulled=false;dim.renderOrder=1;dim.raycast=raw;dim.visible=false;S.add(dim);
+ const st={oil:1,cool:1,gas:1};let on=0,lv=1,tl=0,vt=0,wv=0,tm=0;all.forEach(q=>q.visible=false);
+ // f: показывать ли, w: видимая скорость вала рад/с, ang: угол, str: такты цилиндров
+ return{st,dimM,dim,update(dt,f){on+=((f.on?1:0)-on)*Math.min(1,dt*5);const v=on>.02;dim.visible=on>.01;dimM.uniforms.a.value=on*.94;if(!v){if(L.sump.visible)all.forEach(q=>q.visible=false);return}
+  tm+=dt;const run=f.w>.02?1:0,sp=Math.min(9,.5+f.w*.35)*run,A=k=>on*st[k];
+  for(const k of ['oil','cool','gas'])for(const d of L[k]){let a=A(k),q=sp;if(k==='oil'){a*=.95*lv;if(f.rod)a=0}if(k==='cool'){a*=f.boil?.35:.8;q*=.8}if(k==='gas'){const s=f.str[d.cyl],p=d.k<0?(s===2?1:0):(s===1?1:0);d.p=(d.p||0)+(p-(d.p||0))*Math.min(1,dt*(f.w>14?4:9));a*=(.12+.85*d.p)*run;q=sp*(.3+2.2*d.p)}d.u.a.value+=(a-d.u.a.value)*Math.min(1,dt*8);d.u.t.value+=q*dt*1.6;d.q.visible=d.u.a.value>.01}
+  if(f.boil)for(const d of L.cool){d.u.c0.value.setHex(CR);d.u.c1.value.setHex(CR);d.red=1}else for(const d of L.cool)if(d.red){d.red=0;d.u.c0.value.copy(d.c0);d.u.c1.value.copy(d.c1)}
+  // плескание: маятник, который толкают ускорения
+  vt+=((-f.ax*.030-tl)*95-vt*3.2)*dt;tl=Math.max(-.16,Math.min(.16,tl+vt*dt));wv+=(((f.w>1?.012:0)+Math.min(.035,Math.abs(f.bump)*.004)+Math.abs(vt)*.02)-wv)*Math.min(1,dt*4);lv+=((f.rod?.12:1)-lv)*Math.min(1,dt*.35);
+  oU.tl.value=tl;oU.wv.value=Math.min(.05,wv);oU.t.value+=dt*(run?1.4:.5);oU.lv.value=lv;oU.hot.value+=(f.hot-oU.hot.value)*Math.min(1,dt);oU.a.value=A('oil');L.sump.visible=A('oil')>.01;dm.color.setRGB(.85-.6*oU.hot.value,.5-.4*oU.hot.value,.03);
+  // капли
+  const ks=Math.min(1,dt*(.25+Math.min(1,f.w/9))*1.0),slow=.22+.78*Math.min(1,f.w/40);if(run&&st.oil&&!f.rod){for(let k=dt*(10+Math.min(34,f.w*2));k>Math.random();k--){const r=Math.random(),z=(Math.random()<.5?-.42:.42);if(r<.38){const s=Math.random()<.5?-1:1;drop(toE(s*(.52+.2*Math.random()),3.2,-.7+1.6*Math.random()),toE(s*.35,-.6,0),2.4)}else if(r<.8){const a=Math.random()*6.28,R=.6;drop(V(R*Math.cos(a),R*Math.sin(a),z+(Math.random()-.5)*.5),V(-Math.sin(a)*-1.5,Math.cos(a)*-1.5,(Math.random()-.5)),1.6)}else drop(toE(.22,.62,z),toE(-.25,3.6,0),.5)}}
+  for(let i=0;i<N;i++){const d=P[i];if(d.l>0){const h=dt*slow*2;d.l-=h*.8;d.v.y-=5.5*h;d.p.addScaledVector(d.v,h);const fl=-1.56+.44*lv+(d.p.x+.5)*tl;if(d.p.y<fl){d.l=0}const w=Math.min(3,1+d.v.length()*.32);d_.copy(d.v).normalize();qd.setFromUnitVectors(up,d_);sc.set(1/Math.sqrt(w),w,1/Math.sqrt(w));mx.compose(d.p,qd,sc)}if(d.l<=0)mx.makeScale(0,0,0);drops.setMatrixAt(i,mx)}drops.instanceMatrix.needsUpdate=true;drops.visible=A('oil')>.3;
+  sprays.forEach((c,k)=>{const o=f.str[k]===2&&f.u[k]<.6&&f.inj?A('gas')*.5*Math.sin(Math.min(1,f.u[k]/.6)*PI):0;c.material.opacity=o;c.visible=o>.01});
+  const g=f.gear;gm.opacity+=((g?on*.75:0)-gm.opacity)*Math.min(1,dt*8);rA.visible=rB.visible=gm.opacity>.01;if(g){const r=GR[g-1],z=-.6+(g-1)*.27;rA.position.set(-1.15,.25,z);rA.scale.set(r+.05,r+.05,1.6);rB.position.set(-2.4,.1,z);rB.scale.set(1.33-r,1.33-r,1.6)}},
+  init(){for(const d of L.cool){d.c0=d.u.c0.value.clone();d.c1=d.u.c1.value.clone()}return this}}.init()}
