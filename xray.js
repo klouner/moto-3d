@@ -10,8 +10,8 @@ function makeXray(X,V,E,T,S){
  flow('oil',E,[V(-.05,-.98,.68),V(.55,-1.0,.55),V(1.1,-.72,.15),V(1.62,-.5,-.1)],.06,OL2,OL2);
  flow('oil',E,[V(1.62,-.38,-.2),V(1.2,-.55,-.42),V(.72,-.74,-.62),V(.66,-.74,-.3),V(.66,-.74,.95)],.06,OL2,OL2);
  for(const z of [-.82,0,.82])flow('oil',E,[V(.66,-.72,z),V(.42,-.5,z),V(.12,-.2,z)],.042,OL2,OL2);
- flow('oil',T,[V(.74,-.45,-.84),V(.80,.4,-.86),V(.80,2.2,-.86),V(.62,3.05,-.84),V(.4,3.36,-.8)],.045,OL2,OL2);
- for(const s of [-1,1])flow('oil',T,[V(s<0?.4:.4,3.36,-.8),V(s*.4,3.40,-.78),V(s*.4,3.38,-.4),V(s*.4,3.38,1.0)],.05,OL2,OIL);
+ flow('oil',T,[V(.74,-.45,-.84),V(.80,.4,-.86),V(.80,2.2,-.86),V(.62,3.05,-.84),V(.4,3.31,-.8)],.045,OL2,OL2);
+ for(const s of [-1,1])flow('oil',T,[V(s<0?.4:.4,3.31,-.8),V(s*.38,3.35,-.78),V(s*.38,3.33,-.4),V(s*.38,3.33,1.0)],.05,OL2,OIL);
  // поддон: уровень качается от разгона, торможения и кочек
  const oU={tl:{value:0},wv:{value:0},t:{value:0},lv:{value:1},hot:{value:0},a:{value:0}};{const g=new THREE.BoxGeometry(2.86,1,1.36,28,1,12).translate(0,.5,0),m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:oU,vertexShader:'uniform float tl,wv,t,lv;varying vec3 n,v;varying float y;void main(){vec3 p=position;y=p.y;float hh=.44*lv;p.y*=max(.01,hh+p.x*tl*step(.5,y)+wv*(sin(p.x*5.+t*7.)+sin(p.z*7.-t*9.))*.5*step(.5,y));vec4 q=modelViewMatrix*vec4(p,1.);vec3 nn=normal;if(normal.y>.5)nn=normalize(vec3(-tl-wv*2.5*cos(p.x*5.+t*7.),1.,-wv*3.5*cos(p.z*7.-t*9.)));n=normalize(normalMatrix*nn);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}',fragmentShader:'uniform float hot,a;varying vec3 n,v;varying float y;void main(){vec3 N=normalize(n),W=normalize(v);float f=pow(1.-abs(dot(N,W)),2.);vec3 r=reflect(-W,N);float s=pow(max(0.,r.y*.8+r.x*.3+.2),18.);vec3 c=mix(mix(vec3(.42,.17,.01),vec3(.95,.52,.06),y),vec3(.10,.05,.02),hot);gl_FragColor=vec4(c*(.8+.9*f)+vec3(1.,.85,.6)*s*.8,min(1.,a*(.40+.45*f)));}'}),q=new THREE.Mesh(g,m);q.position.set(-.5,-1.56,.1);q.raycast=raw;q.renderOrder=3;E.add(q);all.push(q);L.sump=q}
  // капли: стекают из головки, срываются с коленвала, бьют из форсунок под поршни
