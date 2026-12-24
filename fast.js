@@ -33,6 +33,6 @@ function makeFast(o){const {X,parts,INN,FRAG,DYN,BAR,MIR,swap,damaged}=o,I4=new 
   sync(act){on=act;for(const b of B)b.m.visible=act&&!(b.part&&damaged(b.part));for(const p of PX)p.on=p.L.some(k=>k.userData.vis&&k.userData.cs);if(act)for(const k of SW)if(k.userData.bt&&!damaged(k.userData.part.name))k.visible=false},
   shadow(v){for(const f of FP)f.visible=v&&on;for(const p of PX)p.q.visible=v&&p.on&&!(on&&p.st)},
   // детализация по расстоянию: копия берётся, только когда её отличие меньше половины точки экрана
-  lod:0,mg:10.5,set(l){if(l===cur_)return;cur_=l;for(const k of SW)k.geometry=k.userData.lods[l]},
-  pick(cam,h){const d=Math.max(1,ctr.distanceTo(cam.position)-this.mg),ppu=h*cam.projectionMatrix.elements[5]*.5/d,h_=this.lod;const e=x=>x*.5*ppu;this.lod=e(.05)<(h_===2?.55:.45)?2:e(.018)<(h_>=1?.55:.45)?1:0;return this.lod},
+  lod:0,mg:10.5,tol:1,set(l){if(l===cur_)return;cur_=l;for(const k of SW)k.geometry=k.userData.lods[l]},
+  pick(cam,h){const d=Math.max(1,ctr.distanceTo(cam.position)-this.mg),ppu=h*cam.projectionMatrix.elements[5]*.5/d,h_=this.lod;const e=x=>x*.5*ppu;this.lod=e(.05)<(h_===2?.55:.45)*this.tol?2:e(.018)<(h_>=1?.55:.45)*this.tol?1:0;return this.lod},
   refl(v){this.set(v?2:this.lod)}}}
