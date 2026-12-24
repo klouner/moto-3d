@@ -10,7 +10,7 @@ const mat={
  lamp:M(0xf4f1e6,0,.3,{emissive:0xfff2d0,emissiveIntensity:0}),tail:M(0x9c0f0c,0,.3,{emissive:0xff1a10,emissiveIntensity:0}),
  sigL:M(0xd9780f,0,.3,{emissive:0xff8a00,emissiveIntensity:0}),sigR:M(0xd9780f,0,.3,{emissive:0xff8a00,emissiveIntensity:0}),
  plate:M(0xe9e7e0,0,.6),blue:M(0x2c5f9e,.3,.5),fender:null,liner:M(0xa9adb2,1,.22,{side:THREE.DoubleSide}),soot:new THREE.MeshBasicMaterial({color:0x0a0807,side:THREE.DoubleSide}),seal:M(0xc06a28,0,.6)};
-mat.fender=mat.paint.clone();mat.mir=M(0xf4f6f8,1,.015);mat.refl=M(0xf2f3f4,1,.07,{side:THREE.DoubleSide});
+mat.fender=mat.paint.clone();mat.lid=M(0x303236,.55,.34);mat.fluid=M(0xc98a2c,0,.16,{emissive:0x5a3308,emissiveIntensity:.35});mat.pot=M(0xdcd8c8,0,.38);mat.mir=M(0xf4f6f8,1,.015);mat.refl=M(0xf2f3f4,1,.07,{side:THREE.DoubleSide});
 // --- примитивы
 const cyl=(r,h,s=28,r2=r)=>{if(s<16)return new THREE.CylinderGeometry(r2,r,h,s);const c=Math.min(.022,h*.2,Math.min(r,r2)*.22);if(c<.003)return new THREE.CylinderGeometry(r2,r,h,s);return crease(new THREE.LatheGeometry([[0,-h/2],[r-c,-h/2],[r,-h/2+c],[r2,h/2-c],[r2-c,h/2],[0,h/2]].map(q=>new THREE.Vector2(...q)),s))};
 const cz=(r,h,s=28,r2=r)=>cyl(r,h,s,r2).rotateX(PI/2);
@@ -324,7 +324,18 @@ n=part(H,CT,'Ручка газа','Поворачивается на себя, �
 n=part(H,CT,'Левая ручка','Неподвижная рукоятка.',[0,4.4,-3]);grip(n,-1);
 const lever=(q,z)=>{const a=at(1.55,z),b=a.clone().add(V(.38,-.05,0));q.a(rod(a.clone().add(V(-.05,0,0)),b,.13),mat.black);const g=node(q);g.g.position.copy(b);const e=at(.05,z).sub(b).add(V(.42,-.05,0)),m=e.clone().multiplyScalar(.45).add(V(.12,0,0));g.a(tube([V(0,0,0),m,e],.055,30),mat.alu).a(sph(.085,14,10),mat.alu,e.x,e.y,e.z);return g.g};
 n=part(H,CT,'Рычаг переднего тормоза','Главный тормоз. Давит на жидкость в бачке, а она сжимает суппорт.',[2.2,4.2,3.4]);X.lb=lever(n,1);
-{const a=at(2.3,1);n.a(rod(at(2.15,1),at(2.45,1),.17,20),mat.black).a(rb(.5,.34,.62,.08,.04),mat.black,a.x+.3,a.y+.2,a.z,0,.55,0).a(rb(.54,.05,.66,.05,.01),mat.alu,a.x+.3,a.y+.4,a.z,0,.55,0)}
+// главный цилиндр: литой корпус вдоль руля, хомут, бачок под крышкой на двух винтах, окошко уровня, штуцер шланга
+const MC=(()=>{const x=V(.405,0,-.835).normalize(),y=V(0,1,0),w=x.clone().cross(y),m=new THREE.Matrix4().makeRotationZ(-PI/6).multiply(new THREE.Matrix4().makeBasis(x,y,w));m.setPosition(at(1.55,1).add(V(.38,-.05,0)));return m})(),mc=(x,y,z)=>V(x,y,z).applyMatrix4(MC);
+{const p=(g,m,x=0,y=0,z=0)=>n.a(g.translate(x,y,z).applyMatrix4(MC),m),X_=g=>g.rotateZ(PI/2),slab=(w,d,h,r,b)=>rb(w,d,h,r,b).rotateX(PI/2);
+ p(X_(cyl(.115,.86,28)),mat.black,.47);p(X_(cyl(.14,.10,28)),mat.black,.10);p(X_(cyl(.14,.08,28)),mat.black,.86);p(slab(.36,.30,.26,.12,.03),mat.black,0,0,.01);p(cyl(.055,.34,20),mat.chrome,0,.01,.03);p(cyl(.085,.05,6),mat.steel,0,-.15,.03);
+ p(slab(.40,.24,.16,.08,.03),mat.black,.46,.12);p(slab(.70,.42,.24,.12,.035),mat.black,.46,.29);p(slab(.76,.48,.05,.14,.015),mat.black,.46,.415);p(slab(.735,.455,.02,.13,.004),mat.rubber,.46,.448);p(slab(.76,.48,.055,.14,.018),mat.lid,.46,.484);p(slab(.44,.26,.022,.07,.008),mat.lid,.46,.520);
+ for(const k of [-1,1]){p(cyl(.042,.022,20),mat.steel,.46+k*.295,.520);p(box(.055,.006,.011),mat.dark,.46+k*.295,.531);p(box(.011,.006,.055),mat.dark,.46+k*.295,.531)}
+ const g=(R,a,b)=>new THREE.CircleGeometry(R,36,a,b).rotateY(PI);p(tor(.078,.016,10,36),mat.steel,.46,.285,-.212);p(g(.075,PI*1.06,PI*.88),mat.fluid,.46,.285,-.2125);p(g(.075,0,PI*2),mat.dark,.46,.285,-.2115);
+ // хомут на руле и лапа к корпусу
+ const C=new THREE.CatmullRomCurve3(bar);let u=.8,bd=9;const T=mc(.50,0,0);for(let i=0;i<=200;i++){const q=.6+.4*i/200,d=C.getPointAt(q).distanceTo(T);if(d<bd){bd=d;u=q}}const c=C.getPointAt(u),t=C.getTangentAt(u),o=T.clone().sub(c).normalize(),sd=t.clone().cross(o).normalize();
+ n.a(rod(c.clone().addScaledVector(t,-.11),c.clone().addScaledVector(t,.11),.165,28),mat.black).a(rod(c.clone().addScaledVector(o,.08),T,.105,24),mat.black);for(const k of [-1,1]){const q=c.clone().addScaledVector(sd,k*.175);n.a(rod(q.clone().addScaledVector(o,-.10),q.clone().addScaledVector(o,.14),.05,18),mat.black).a(rod(q.clone().addScaledVector(o,-.135),q.clone().addScaledVector(o,-.09),.038,6),mat.steel)}
+ // штуцер
+ p(X_(cyl(.05,.16,18)),mat.steel,.97);p(X_(cyl(.082,.055,6)),mat.steel,1.045);p(X_(cyl(.085,.05,24)),mat.alu,.965)}
 n=part(H,CT,'Рычаг сцепления','Выжимают при трогании и переключении передач.',[2.2,4.2,-3.4]);X.lc=lever(n,-1);
 for(const z of S2){n=part(H,CT,z>0?'Правый пульт':'Левый пульт',z>0?'Кнопка стартера, аварийный выключатель и аварийка.':'Свет, поворотники и сигнал.',[.4,5.4,z*2.2]);const a=at(1.6,z);n.a(rod(at(1.42,z),at(1.74,z),.24,24),mat.black).a(rb(.3,.42,.3,.06,.04),mat.black,a.x-.12,a.y-.02,a.z);const f=(y,m)=>n.a(rb(.06,.09,.12,.02,.01),m,a.x-.29,a.y+y,a.z);f(.12,z>0?mat.tail:mat.plate);f(-.02,mat.sigL);f(-.15,mat.steel)}
 for(const z of S2){n=part(H,CT,z>0?'Правое зеркало':'Левое зеркало','Обзор назад.',[-.4,5.6,z*3.2]);const a=at(1.75,z),b=V(a.x+.75,a.y+1.45,a.z+z*.55);n.a(tube([a,V(a.x+.45,a.y+.55,a.z+z*.05),b],.05),mat.chrome).a(cyl(.5,.1,40).rotateZ(PI/2),mat.black,b.x,b.y+.1,b.z,0,0,-.5).a(cyl(.46,.02,40).rotateZ(PI/2),mat.mir,b.x-.0545,b.y+.1298,b.z,0,0,-.5).a(tor(.475,.028,8,44).rotateY(PI/2),mat.black,b.x-.044,b.y+.124,b.z,0,0,-.5)}
@@ -334,7 +345,7 @@ n=part(H,'Электрика','Фара','Светодиодная фара в �
 {const p=(g,m,x)=>n.a(g.translate(x,0,0),m,hq[0],hq[1],0,0,0,hq[2]);p(lathe([[.01,-.75],[.4,-.68],[.68,-.4],[.8,0],[.82,.18]],48).rotateZ(-PI/2),mat.paint,0);p(tor(.82,.06,12,56).rotateY(PI/2),mat.chrome,.18);{const q=[];for(let i=0;i<=16;i++){const u=i/16;q.push([.10+.665*u,-.40+.55*u*u])}p(lathe(q,56).rotateZ(-PI/2),mat.refl,0)}p(tor(.765,.03,10,56).rotateY(PI/2),mat.dark,.155);p(cz(.09,.16,24).rotateY(PI/2),mat.steel,-.36);p(sph(.125,24,16).scale(1.25,1,1),mat.lamp,-.20);p(cz(.10,.03,24).rotateY(PI/2),mat.chrome,-.02);S2.forEach(z=>p(rod(V(-.38,0,z*.16),V(-.02,0,z*.09),.012,8),mat.steel,0));p(tor(.70,.016,8,64).rotateY(PI/2),mat.lamp,.125);p(sph(.8,40,20).scale(.22,1,1),mat.glass,.16);S2.forEach(z=>n.a(rod(V(.62,-.1,z*1.05),V(1.5,.12,z*.8),.08),mat.black))}
 for(const z of S2){n=part(H,'Электрика',z<0?'Передний левый поворотник':'Передний правый поворотник','Показывает направление манёвра.',[4,1,z*2.6]);n.a(rod(V(.6,-.5,z*1.1),V(.9,-.45,z*1.8),.05),mat.black).a(cz(.19,.28,24).rotateY(PI/2),mat.black,.95,-.45,z*1.92,0,0,-PI/6).a(sph(.165,20,12),z<0?mat.sigL:mat.sigR,1.07,-.52,z*1.92)}
 n=part(H,CT,'Тросы и шланги','Трос газа, трос сцепления и тормозной шланг.',[2.4,3.2,0]);
-{const a=at(1.6,1),b=at(1.6,-1);n.a(tube([V(a.x+.4,a.y,a.z-.1),V(1.0,2.35,1.45),V(.95,1.62,.55),V(1.0,1.42,-.45),V(1.02,.75,-1.05),V(1.0,-.1,-1.18),V(.98,-.9,-1.28),V(.74,-1.5,-1.48),V(.25,-1.78,-1.40),V(.06,-2.2,-1.08),V(.06,-2.9,-1.02),V(.06,-3.9,-1.02)],.04,130),mat.black);for(const [q,z,e] of [[a,1,V(-.4,.1,.55)],[b,-1,V(-.35,-.1,-.55)]])n.a(tube([V(q.x+.1,q.y-.15,q.z-z*.2),V(.2,1.95,z*1.5),V(-.36,1.2,z*1.0),V(-.5,.5,z*.76),e],.035,60),mat.black)}
+{const a=at(1.6,1),b=at(1.6,-1);n.a(rod(mc(.965,0,.05),mc(.965,.0,.24),.052,18),mat.steel).a(tube([mc(.965,.0,.18),mc(.98,-.02,.36),V(1.0,1.9,.75),V(.98,1.55,.25),V(1.0,1.42,-.45),V(1.02,.75,-1.05),V(1.0,-.1,-1.18),V(.98,-.9,-1.28),V(.74,-1.5,-1.48),V(.25,-1.78,-1.40),V(.06,-2.2,-1.08),V(.06,-2.9,-1.02),V(.06,-3.9,-1.02)],.04,130),mat.black);for(const [q,z,e] of [[a,1,V(-.4,.1,.55)],[b,-1,V(-.35,-.1,-.55)]])n.a(tube([V(q.x+.1,q.y-.15,q.z-z*.2),V(.2,1.95,z*1.5),V(-.36,1.2,z*1.0),V(-.5,.5,z*.76),e],.035,60),mat.black)}
 n=part(body,'Электрика','Звуковой сигнал','Электромагнитный гудок на передней части рамы.',[2.6,-.2,-4.6]);n.a(cz(.36,.16,32).rotateY(PI/2),mat.black,4.12,6.0,-1.44).a(tor(.3,.03,8,32).rotateY(PI/2),mat.chrome,4.21,6.0,-1.44).a(rod(V(4.02,6.0,-1.44),V(3.80,6.05,-1.02),.05),mat.steel);
 
 // ================= ПОСАДКА, ЭЛЕКТРИКА =================
@@ -358,7 +369,12 @@ n=part(body,CT,'Тросы газа и сцепления','Идут от рул
 n.a(tube([V(3.86,8.17,.55),V(3.1,7.9,.62),V(1.6,7.5,1.08),V(.5,7.08,1.16),V(.05,6.70,.98),V(-.1,6.52,.9)],.035,80),mat.black).a(tube([V(3.99,8.03,-.55),V(3.2,7.75,-.75),V(1.9,7.3,-1.05),V(.3,6.6,-1.3),V(-.55,5.7,-1.05),V(-.75,5.05,-.6)],.035,80),mat.black);
 n.a(cyl(.11,.24,18),mat.steel,-.95,4.92,-.45).a(rod(V(-.95,5.03,-.45),V(-.72,5.05,-.62),.05),mat.alu);
 n=part(body,WH,'Главный цилиндр заднего тормоза','Педаль толкает поршень, и жидкость по шлангу сжимает задний суппорт.',[-.6,1.6,4.8]);
-n.a(cyl(.13,.5,20),mat.black,-2.5,4.40,1.36).a(rb(.26,.24,.24,.05,.03),mat.dark,-2.5,4.72,1.36).a(cyl(.1,.05,16),mat.black,-2.5,4.86,1.36).a(rb(.3,.4,.62,.05,.03),mat.frame,-2.5,4.3,1.03).a(tube([V(-2.5,4.17,1.36),V(-2.1,4.02,1.5),V(-1.72,3.5,1.62)],.045),mat.steel);
+n.a(cyl(.115,.46,24),mat.alu,-2.5,4.42,1.36).a(cyl(.15,.07,24),mat.alu,-2.5,4.62,1.36).a(cyl(.085,.06,6),mat.steel,-2.5,4.68,1.36).a(cyl(.045,.12,16),mat.steel,-2.5,4.74,1.36);for(let i=0;i<4;i++)n.a(cyl(.125-.012*i,.035,24),mat.rubber,-2.5,4.185-.04*i,1.36);
+n.a(rb(.3,.36,.62,.05,.03),mat.frame,-2.5,4.40,1.0).a(tube([V(-2.5,4.10,1.36),V(-2.42,4.02,1.42),V(-2.1,3.96,1.52),V(-1.72,3.5,1.62)],.04),mat.steel);
+{const x=-2.26,y=5.06,z=1.22;n.a(cyl(.150,.20,32,.158),mat.fluid,x,y-.06,z).a(cyl(.158,.10,32,.162),mat.pot,x,y+.09,z).a(cyl(.150,.05,32,.150),mat.pot,x,y-.175,z);for(const q of [-.10,.045])n.a(tor(.159,.006,6,36).rotateX(PI/2),mat.pot,x,y+q,z);
+ n.a(cyl(.185,.11,32),mat.plastic,x,y+.19,z).a(cyl(.12,.03,28),mat.plastic,x,y+.255,z);for(let i=0;i<20;i++){const a=i*PI/10;n.a(cyl(.014,.10,8),mat.plastic,x+.185*Math.cos(a),y+.19,z+.185*Math.sin(a))}
+ n.a(cyl(.05,.10,16),mat.pot,x,y-.24,z).a(tube([V(x,y-.25,z),V(x,y-.40,z+.03),V(-2.33,4.60,1.40),V(-2.40,4.55,1.37)],.042),mat.rubber).a(tor(.052,.012,8,24).rotateX(PI/2),mat.steel,x,y-.27,z);
+ n.a(rod(V(-2.6,5.02,.90),V(x-.02,5.02,1.09),.045),mat.frame).a(rod(V(x,5.02,1.04),V(x,5.02,1.10),.075),mat.steel)}
 n=part(body,CT,'Боковой упор','На нём мотоцикл стоит с наклоном влево. Если упор опущен, на передаче мотор глохнет.',[.4,-1.6,-3]);X.stand=node(n);X.stand.g.position.set(.2,2.05,-1.12);X.stand.a(rod(V(0,0,0),V(.4,-1.72,-1.78),.1),mat.black).a(rb(.5,.08,.36,.03,.02),mat.black,.42,-1.75,-1.82,-.1).a(cz(.16,.2),mat.steel).a(rod(V(-.15,.1,-.1),V(.12,-.85,-.95),.05),mat.steel);
 bake();
 return X}
