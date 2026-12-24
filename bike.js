@@ -353,7 +353,7 @@ n=part(body,'Трансмиссия','Ведущая звезда','15 зубь�
 n=part(SW,'Трансмиссия','Ведомая звезда','41 зуб. Крутится вместе с задним колесом.',[-4,0,-2.6]);n.g.position.copy(RAX);X.rs=n.g;
 n.a(gearG(1.14,41,.08,.4,.09),mat.dark,0,0,-.98);for(let i=0;i<6;i++)n.a(bolt(),mat.steel,.56*Math.cos(i*PI/3),.56*Math.sin(i*PI/3),-1.05);
 n=part(body,'Трансмиссия','Приводная цепь','Передаёт тягу от коробки к колесу. Требует смазки и регулировки натяжения.',[-1.6,-1.2,-5]);
-{const o=ext((()=>{const s=new THREE.Shape();s.absarc(-.08,0,.062,PI/2,PI*1.5);s.absarc(.08,0,.062,-PI/2,PI/2);return s})(),.02,0),G=mergeSimple([o.clone().translate(0,0,.06),o.clone().translate(0,0,-.06),cz(.045,.12,8).translate(.08,0,0)]);
+{const o=ext((()=>{const s=new THREE.Shape();s.absarc(-.08,0,.062,PI/2,PI*1.5);s.absarc(.08,0,.062,-PI/2,PI/2);return s})(),.02,0,1,5),G=mergeSimple([o.clone().translate(0,0,.06),o.clone().translate(0,0,-.06),cz(.045,.12,8).translate(.08,0,0)]);
  X.NL=102;X.chain=new THREE.InstancedMesh(G,mat.gold,X.NL);X.chain.castShadow=true;X.chain.frustumCulled=false;reg(X.chain,n.p);n.g.add(X.chain)}
 function mergeSimple(a){a=a.map(g=>g.index?g.toNonIndexed():g);const G=new THREE.BufferGeometry();for(const k of ['position','normal']){const L=[];a.forEach(g=>L.push(...g.attributes[k].array));G.setAttribute(k,new THREE.Float32BufferAttribute(L,3))}return G}
 n=part(SW,'Трансмиссия','Защита цепи','Не даёт одежде и обуви попасть в цепь. Закреплена на маятнике и ходит вместе с ним.',[-1.4,1.6,-5]);
