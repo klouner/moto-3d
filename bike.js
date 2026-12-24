@@ -10,25 +10,31 @@ const mat={
  lamp:M(0xf4f1e6,0,.3,{emissive:0xfff2d0,emissiveIntensity:0}),tail:M(0x9c0f0c,0,.3,{emissive:0xff1a10,emissiveIntensity:0}),
  sigL:M(0xd9780f,0,.3,{emissive:0xff8a00,emissiveIntensity:0}),sigR:M(0xd9780f,0,.3,{emissive:0xff8a00,emissiveIntensity:0}),
  plate:M(0xe9e7e0,0,.6),blue:M(0x2c5f9e,.3,.5),fender:null,liner:M(0xa9adb2,1,.22,{side:THREE.DoubleSide}),soot:new THREE.MeshBasicMaterial({color:0x0a0807,side:THREE.DoubleSide}),seal:M(0xc06a28,0,.6)};
-mat.fender=mat.paint.clone();mat.fender.side=THREE.DoubleSide;
+mat.fender=mat.paint.clone();mat.refl=M(0xf2f3f4,1,.07,{side:THREE.DoubleSide});
 // --- примитивы
 const cyl=(r,h,s=28,r2=r)=>new THREE.CylinderGeometry(r2,r,h,s);
 const cz=(r,h,s=28,r2=r)=>cyl(r,h,s,r2).rotateX(PI/2);
 const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
 const sph=(r,a=24,b=16)=>new THREE.SphereGeometry(r,a,b);
 const tor=(r,t,a=10,b=40,arc=PI*2)=>new THREE.TorusGeometry(r,t,a,b,arc);
-const tube=(p,r,n=60,closed=false,t=.5)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p,closed,'catmullrom',t),n,r,12,closed);
+const capd=(g,c,r,seg)=>{ // торец трубы: скруглённая фаска и донышко
+ const L=[g.toNonIndexed()];for(const u of [0,1]){const p=c.getPointAt(u),d=c.getTangentAt(u).multiplyScalar(u?1:-1),k=Math.min(r*.35,.04),q=new THREE.LatheGeometry([[r,0],[r*.97,k*.45],[r-k*.8,k*.95],[r-k,k],[0,k]].map(v=>new THREE.Vector2(...v)),seg);q.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d));q.translate(p.x,p.y,p.z);L.push(q.toNonIndexed())}
+ const G=new THREE.BufferGeometry();for(const [k,w] of [['position',3],['normal',3],['uv',2]]){let n=0;L.forEach(q=>n+=q.attributes[k].array.length);const A=new Float32Array(n);let o=0;L.forEach(q=>{A.set(q.attributes[k].array,o);o+=q.attributes[k].array.length});G.setAttribute(k,new THREE.BufferAttribute(A,w))}return G};
+const tubeO=(p,r,n=60,closed=false,t=.5)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p,closed,'catmullrom',t),n,r,14,closed);
+const tube=(p,r,n=60,closed=false,t=.5)=>{if(closed)return tubeO(p,r,n,closed,t);const c=new THREE.CatmullRomCurve3(p,false,'catmullrom',t);return capd(new THREE.TubeGeometry(c,n,r,r>.06?16:10),c,r,r>.06?16:10)};
 const pipe=(p,r)=>{ // трубы с аккуратными гибами
  const c=new THREE.CurvePath();let a=p[0];
  for(let i=1;i<p.length;i++){if(i===p.length-1){c.add(new THREE.LineCurve3(a,p[i]));break}
   const b=p[i],n=p[i+1],d=Math.min(.7,a.distanceTo(b)*.45,b.distanceTo(n)*.45),s=b.clone().add(a.clone().sub(b).setLength(d)),e=b.clone().add(n.clone().sub(b).setLength(d));
   c.add(new THREE.LineCurve3(a,s));c.add(new THREE.QuadraticBezierCurve3(s,b,e));a=e}
- return new THREE.TubeGeometry(c,p.length*18,r,14)};
+ return capd(new THREE.TubeGeometry(c,p.length*20,r,20),c,r,20)};
 const rod=(a,b,r,s=16,r2=r)=>{const d=b.clone().sub(a),g=cyl(r,d.length(),s,r2);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()));const m=a.clone().add(b).multiplyScalar(.5);return g.translate(m.x,m.y,m.z)};
 // труба вращения вдоль отрезка: [радиус, доля длины], стенки видны и снаружи, и внутри
 const turn=(a,b,p,s=44)=>{const d=b.clone().sub(a),L=d.length(),g=new THREE.LatheGeometry(p.map(q=>new THREE.Vector2(q[0],q[1]*L)),s);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()));return g.translate(a.x,a.y,a.z)};
 const shp=p=>{const s=new THREE.Shape();p.forEach((q,i)=>i?s.lineTo(q[0],q[1]):s.moveTo(q[0],q[1]));s.closePath();return s};
-const ext=(s,d,b=.05,seg=3)=>new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:seg,curveSegments:20}).translate(0,0,-d/2+b);
+const crease=(g,cs=.62)=>{g=g.index?g.toNonIndexed():g;const P=g.attributes.position.array,n=P.length/9,F=new Float32Array(n*3),M=new Map();for(let i=0;i<n;i++){const o=i*9,ax=P[o+3]-P[o],ay=P[o+4]-P[o+1],az=P[o+5]-P[o+2],bx=P[o+6]-P[o],by=P[o+7]-P[o+1],bz=P[o+8]-P[o+2];F[i*3]=ay*bz-az*by;F[i*3+1]=az*bx-ax*bz;F[i*3+2]=ax*by-ay*bx;for(let k=0;k<3;k++){const q=o+k*3,h=Math.round(P[q]*4096)+','+Math.round(P[q+1]*4096)+','+Math.round(P[q+2]*4096);const a=M.get(h);a?a.push(i):M.set(h,[i])}}
+ const N=new Float32Array(P.length),len=new Float32Array(n);for(let i=0;i<n;i++)len[i]=Math.hypot(F[i*3],F[i*3+1],F[i*3+2])||1e-9;M.forEach((L,h)=>{});for(let i=0;i<n;i++)for(let k=0;k<3;k++){const q=i*9+k*3,h=Math.round(P[q]*4096)+','+Math.round(P[q+1]*4096)+','+Math.round(P[q+2]*4096);let x=0,y=0,z=0;for(const j of M.get(h))if((F[i*3]*F[j*3]+F[i*3+1]*F[j*3+1]+F[i*3+2]*F[j*3+2])/(len[i]*len[j])>cs){x+=F[j*3];y+=F[j*3+1];z+=F[j*3+2]}const l=Math.hypot(x,y,z)||1;N[q]=x/l;N[q+1]=y/l;N[q+2]=z/l}g.setAttribute('normal',new THREE.BufferAttribute(N,3));return g};
+const ext=(s,d,b=.05,seg=3)=>{const g=new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:seg,curveSegments:20}).translate(0,0,-d/2+b);return b>0?crease(g):g};
 const rr=(w,h,r)=>{const s=new THREE.Shape(),x=w/2,y=h/2;s.moveTo(-x+r,-y);s.lineTo(x-r,-y);s.absarc(x-r,-y+r,r,-PI/2,0);s.lineTo(x,y-r);s.absarc(x-r,y-r,r,0,PI/2);s.lineTo(-x+r,y);s.absarc(-x+r,y-r,r,PI/2,PI);s.lineTo(-x,-y+r);s.absarc(-x+r,-y+r,r,PI,PI*1.5);return s};
 const rb=(w,h,d,r=.1,b=.05)=>ext(rr(w,h,r),d,b);
 const hull=(x1,y1,r1,x2,y2,r2)=>{const s=new THREE.Shape(),f=Math.atan2(y2-y1,x2-x1),b=Math.acos((r1-r2)/Math.hypot(x2-x1,y2-y1));s.absarc(x1,y1,r1,f+b,f-b+2*PI);s.absarc(x2,y2,r2,f-b,f+b);return s};
@@ -36,7 +42,14 @@ const gearG=(r,n,w,hole=.1,h=.07)=>{const s=new THREE.Shape();for(let i=0;i<n;i+
 const holed=(R,r,w,rings)=>{const s=new THREE.Shape();s.absarc(0,0,R,0,2*PI);const p=new THREE.Path();p.absarc(0,0,r,0,2*PI,true);s.holes.push(p);rings.forEach(([q,n,h,o=0])=>{for(let i=0;i<n;i++){const a=(i+o)/n*2*PI,c=new THREE.Path();c.absarc(q*Math.cos(a),q*Math.sin(a),h,0,2*PI,true);s.holes.push(c)}});return new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:false,curveSegments:R>1?16:10}).translate(0,0,-w/2)};
 const bolt=(r=.07,h=.08)=>cz(r,h,6);
 const lathe=(p,s=48)=>new THREE.LatheGeometry(p.map(q=>new THREE.Vector2(q[0],q[1])),s);
-const spring=(r,w,h,n)=>{const p=[];for(let i=0;i<=n*14;i++){const a=i/14*2*PI;p.push(V(r*Math.cos(a),h*i/(n*14),r*Math.sin(a)))}return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p),n*18,w,8)};
+const coil=(r,w,n,seg=26,rs=12)=>{ // c — доля высоты центра проволоки, o — вклад сечения; длина задаётся отдельно, поэтому проволока не сплющивается
+ const N=Math.round(n*seg),p=[],nr=[],c=[],ix=[],dead=.9/n,cy=t=>{const e=x=>Math.max(0,Math.min(1,x)),a=e(t/dead),b=e((1-t)/dead),k=.10/n;return t<dead?k*a:t>1-dead?1-k*b:k+(1-2*k)*(t-dead)/(1-2*dead)};
+ for(let i=0;i<=N;i++){const t=i/N,a=t*n*2*PI,C=Math.cos(a),S=Math.sin(a),ta=Math.min(1,Math.min(i,N-i)/3)*.45+.55;for(let j=0;j<=rs;j++){const q=j/rs*2*PI,x=Math.cos(q),y=Math.sin(q);p.push((r+x*w*ta)*C,y*w*ta,(r+x*w*ta)*S);nr.push(x*C,y,x*S);c.push(cy(t))}}
+ for(let i=0;i<N;i++)for(let j=0;j<rs;j++){const a=i*(rs+1)+j,b=a+rs+1;ix.push(a,a+1,b,a+1,b+1,b)}
+ for(const [k,f] of [[0,1],[N,0]]){const o=p.length/3,q=k*(rs+1),a=k/N*n*2*PI;p.push(r*Math.cos(a),0,r*Math.sin(a));nr.push(f?Math.sin(a):-Math.sin(a),0,f?-Math.cos(a):Math.cos(a));c.push(cy(k/N));for(let j=0;j<rs;j++)f?ix.push(o,q+j+1,q+j):ix.push(o,q+j,q+j+1)}
+ const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setAttribute('normal',new THREE.Float32BufferAttribute(nr,3));G.setIndex(ix);return{G,c,o:p.filter((_,i)=>i%3===1)}};
+const spring=(r,w,h,n)=>{const q=coil(r,w,n),a=q.G.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,q.o[i]+w+q.c[i]*(h-2*w));return q.G};
+const springD=(nd,r,w,n,m,x,y,z)=>{const q=coil(r,w,n),a=q.G.attributes.position,k=new THREE.Mesh(q.G,m);k.position.set(x,y,z);k.castShadow=k.receiveShadow=true;reg(k,nd.part);nd.g.add(k);let L0=-1;const set=L=>{if(Math.abs(L-L0)<.002)return;L0=L;for(let i=0;i<a.count;i++)a.setY(i,-L+q.o[i]+w+q.c[i]*(L-2*w));a.needsUpdate=true;q.G.computeBoundingSphere();q.G.computeBoundingBox()};set(1);return set};
 const loft=(st,N=44,K=40)=>{ // st: [x, полуширина, низ, верх, степень]
  const pos=[],ix=[],n=st.length-1,cr=(a,b,c,d,t)=>.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);
  for(let k=0;k<=K;k++){const f=k/K*n,i=Math.min(n-1,f|0),t=f-i,g=j=>cr(st[Math.max(0,i-1)][j],st[i][j],st[i+1][j],st[Math.min(n,i+2)][j],t),[x,w,a,b,e]=[0,1,2,3,4].map(g);
@@ -45,7 +58,18 @@ const loft=(st,N=44,K=40)=>{ // st: [x, полуширина, низ, верх, 
  for(const [k,f] of [[0,1],[K,0]]){const o=pos.length/3;let y=0;for(let q=0;q<N;q++)y+=pos[(k*N+q)*3+1]/N;pos.push(pos[k*N*3],y,0);for(let q=0;q<N;q++){const a=k*N+q,b=k*N+(q+1)%N;f?ix.push(o,b,a):ix.push(o,a,b)}}
  const up=st[n][0]>st[0][0];if(up)for(let i=0;i<ix.length;i+=3)[ix[i],ix[i+1]]=[ix[i+1],ix[i]];
  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setIndex(ix);G.computeVertexNormals();return G};
-const fender=(R,w,a0,a1,h)=>{const pos=[],ix=[],A=48,B=18;for(let i=0;i<=A;i++){const a=a0+(a1-a0)*i/A,e=Math.min(1,Math.min(i,A-i)/4);for(let j=0;j<=B;j++){const t=(j/B*2-1),z=w*Math.sin(t*PI/2),r=R-h*(1-Math.cos(t*PI/2))*(.75+.25*e);pos.push(r*Math.cos(a),r*Math.sin(a),z)}}for(let i=0;i<A;i++)for(let j=0;j<B;j++){const a=i*(B+1)+j,c=a+B+1;ix.push(a,c,a+1,a+1,c,c+1)}const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setIndex(ix);G.computeVertexNormals();return G};
+const fender=(R,w,a0,a1,h)=>{const A=64,B=22,TH=.035,BD=.042,pr=[];
+ // профиль поперёк: купол, вертикальные борта, край завальцован в круглый кант
+ const out=t=>{const u=Math.abs(t),k=Math.pow(u,2.6);return[Math.sign(t)*w*Math.min(1,Math.pow(Math.sin(Math.min(1,u*1.12)*PI/2),.92)),-h*(k*.62+Math.pow(u,9)*.9)]};
+ const O=[];for(let j=0;j<=B;j++)O.push(out(j/B*2-1));const nrm=j=>{const a=O[Math.max(0,j-1)],b=O[Math.min(B,j+1)],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);return[-y/l,x/l]};
+ for(let j=0;j<=B;j++)pr.push([...O[j],...nrm(j)]);const kant=(s)=>{const e=O[s>0?B:0],cx=e[0]-s*BD*.4,cy=e[1]-BD*.55,L=[];for(let q=0;q<=10;q++){const a=s>0?PI*.42-q/10*PI*1.35:PI*.58-PI*1.35+q/10*PI*1.35+0;L.push([cx+BD*Math.cos(a),cy+BD*Math.sin(a),Math.cos(a),Math.sin(a)])}return s>0?L:L.map((_,q)=>{const a=PI*1.93-q/10*PI*1.35;return[cx+BD*Math.cos(a),cy+BD*Math.sin(a),Math.cos(a),Math.sin(a)]})};
+ pr.push(...kant(1));for(let j=B;j>=0;j--){const n=nrm(j);pr.push([O[j][0]-n[0]*TH,O[j][1]-n[1]*TH,-n[0],-n[1]])}pr.push(...kant(-1).slice(0));pr.push(pr[0].slice());
+ const M_=pr.length,pos=[],nor=[],ix=[],sec=(i,out_)=>{const f=i/A,a=a0+(a1-a0)*f,d=Math.min(i,A-i)/A*(a1-a0)*R,e=Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,1-d/.55),2))),ws=.80+.20*e,dr=0;for(const q of pr){const rr=R+q[1]+dr;pos.push(rr*Math.cos(a),rr*Math.sin(a),q[0]*ws);nor.push(q[3]*Math.cos(a),q[3]*Math.sin(a),q[2])}};
+ for(let i=0;i<=A;i++)sec(i);for(let i=0;i<A;i++)for(let j=0;j<M_-1;j++){const a=i*M_+j,c=a+M_;ix.push(a,c,a+1,a+1,c,c+1)}
+ const L=[];{const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));G.setIndex(ix);L.push(G.toNonIndexed())}
+ // торцы: такой же кант по дуге, он закрывает стык
+ for(const i of [0,A]){const p=[];for(let j=0;j<=B;j++){const q=i*M_+j;p.push(V(pos[q*3]*(1-TH*.5/R),pos[q*3+1]*(1-TH*.5/R),pos[q*3+2]))}L.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p),50,BD,10).toNonIndexed())}
+ const G=new THREE.BufferGeometry();for(const k of ['position','normal']){let n=0;L.forEach(q=>n+=q.attributes[k].array.length);const D=new Float32Array(n);let o=0;L.forEach(q=>{D.set(q.attributes[k].array,o);o+=q.attributes[k].array.length});G.setAttribute(k,new THREE.BufferAttribute(D,3))}return G};
 // --- узлы: геометрия копится по материалам и сливается
 const nodes=[],parts=[];
 function node(parent,part){const n={g:new THREE.Group(),b:new Map(),part:part||parent.part};(parent.g||parent).add(n.g);nodes.push(n);
@@ -181,7 +205,12 @@ const FU='Впуск и топливо';
 n=part(body,FU,'Топливный бак','Около 12 литров бензина. Стальной, стоит на раме сверху через резиновые опоры.',[0,4.6,0],1);
 X.tank=n;n.a(loft([[3.75,.3,8.35,8.85,2.2],[3.1,.88,8.02,9.35,2.4],[1.9,1.24,7.82,9.62,2.5],[.4,1.2,7.72,9.42,2.5],[-1.0,.8,7.68,8.8,2.3],[-2.0,.3,7.72,8.12,2.1]]),mat.paint);
 n.a(tube([V(3.7,8.62,.0),V(3.0,9.4,0),V(1.9,9.65,0),V(.4,9.45,0),V(-1.0,8.84,0),V(-1.95,8.12,0)],.035),mat.chrome);
-for(const z of S2)n.a(loft([[1.3,.03,8.15,8.55,2],[.4,.05,8.02,8.7,2.4],[-.5,.04,8.0,8.5,2]],24,16),mat.rubber,0,0,z*1.17);
+// коленные накладки повторяют форму бака: берём точку на его поверхности и отступаем наружу
+{const st=[[3.75,.3,8.35,8.85,2.2],[3.1,.88,8.02,9.35,2.4],[1.9,1.24,7.82,9.62,2.5],[.4,1.2,7.72,9.42,2.5],[-1.0,.8,7.68,8.8,2.3],[-2.0,.3,7.72,8.12,2.1]],cr=(a,b,c,d,t)=>.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);
+ const at=(f,u)=>{const i=Math.min(4,Math.floor(f)),t=f-i,[x,w,a,b,e]=[0,1,2,3,4].map(j=>cr(st[Math.max(0,i-1)][j],st[i][j],st[i+1][j],st[Math.min(5,i+2)][j],t)),P=v=>Math.sign(v)*Math.abs(v)**(2/e);return V(x,(a+b)/2+(b-a)/2*P(Math.sin(u)),w*P(Math.cos(u)))};
+ for(const z of S2){const pos=[],ix=[],NR=22,NA=64;for(let i=0;i<=NR;i++)for(let j=0;j<=NA;j++){const q=i/NR,a=j/NA*2*PI,c=Math.cos(a),d=Math.sin(a),sq=v=>Math.sign(v)*Math.abs(v)**.62,p=q*sq(c),h=q*sq(d),f=3.18+.72*p,u=-.02+.50*h*(1-.16*p),o=at(f,u),e=.01,n=at(f+e,u).sub(o).cross(at(f,u+e).sub(o)).normalize();if(n.z<0)n.negate();const k=.085*Math.pow(1-Math.pow(q,7),.6)-.012-.016*Math.pow(Math.max(0,Math.sin(h*21)),6)*(q<.86?1:0);o.addScaledVector(n,k);pos.push(o.x,o.y,o.z*z)}
+  for(let i=0;i<NR;i++)for(let j=0;j<NA;j++){const a=i*(NA+1)+j,b=a+1,c=a+NA+1,d=c+1;z>0?ix.push(a,b,c,b,d,c):ix.push(a,c,b,b,c,d)}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setIndex(ix);G.computeVertexNormals();if(G.attributes.normal.getZ(NR*(NA+1)>>1)*z<0){for(let q=0;q<ix.length;q+=3)[ix[q],ix[q+1]]=[ix[q+1],ix[q]];G.setIndex(ix);G.computeVertexNormals()}n.a(G,mat.rubber)}}
 n=part(body,FU,'Крышка бака','Запирается ключом. Внутри клапан, который пускает воздух по мере расхода топлива.',[0,6.4,0]);
 n.a(cyl(.42,.1,40),mat.chrome,1.7,9.68,0).a(cyl(.3,.06,40),mat.steel,1.7,9.75,0).a(box(.24,.02,.05),mat.dark,1.7,9.79,0);
 n=part(body,FU,'Топливный насос','Стоит в баке и подаёт бензин к форсункам под давлением около 3 бар.',[1.2,3.2,-2.2]);
@@ -199,7 +228,7 @@ CZ.forEach(z=>n.a(rod(V(.15,6.62,z),V(.0,7.12,z),.09),mat.black).a(rod(V(.1,6.8,
 const EXS='Выпуск',pA=tw(.95,2.65,.42),pB=tw(.95,2.65,-.42);
 n=part(body,EXS,'Выпускные коллекторы','По трубе на каждый цилиндр. Отводят горячие газы из головки к глушителям.',[1.6,-1.4,3]);
 X.exh=[[pA,V(2.95,5.75,.45),V(3.02,4.7,.55),V(2.75,3.7,1.0),V(2.0,3.0,1.72),V(0,2.72,1.95),V(-2.2,2.86,2.05)],[pB,V(2.95,5.75,-.4),V(3.02,4.4,-.25),V(2.8,3.1,.5),V(2.05,2.3,1.6),V(0,2.02,1.9),V(-2.2,2.12,2.05)]];
-n.a(tube([pA,V(2.95,5.75,.45),V(3.02,4.7,.55),V(2.75,3.7,1.0),V(2.0,3.0,1.72),V(0,2.72,1.95),V(-2.2,2.86,2.05)],.18,120),mat.chrome).a(tube([pB,V(2.95,5.75,-.4),V(3.02,4.4,-.25),V(2.8,3.1,.5),V(2.05,2.3,1.6),V(0,2.02,1.9),V(-2.2,2.12,2.05)],.18,120),mat.chrome);
+n.a(tubeO([pA,V(2.95,5.75,.45),V(3.02,4.7,.55),V(2.75,3.7,1.0),V(2.0,3.0,1.72),V(0,2.72,1.95),V(-2.2,2.86,2.05)],.18,120),mat.chrome).a(tubeO([pB,V(2.95,5.75,-.4),V(3.02,4.4,-.25),V(2.8,3.1,.5),V(2.05,2.3,1.6),V(0,2.02,1.9),V(-2.2,2.12,2.05)],.18,120),mat.chrome);
 [pA,pB].forEach(p=>{n.a(cz(.3,.08,28).rotateY(PI/2),mat.steel,p.x,p.y,p.z,0,0,-LEAN);S2.forEach(s=>n.a(cz(.06,.14,6).rotateY(PI/2),mat.gold,p.x+.05,p.y+s*.3,p.z))});
 n=part(body,EXS,'Глушители','Гасят звук выхлопа. Внутри перегородки и катализатор.',[-2.4,-1.4,4],1);
 const mu=[[V(-2.2,2.86,2.05),V(-7.3,3.42,2.2)],[V(-2.2,2.12,2.05),V(-7.3,2.5,2.2)]];X.tips=[];
@@ -237,7 +266,7 @@ n.a(rb(.75,.42,.34,.12,.05),mat.gold,-3.95,.0,1.02,0,0,.6).a(cz(.14,.42),mat.ste
 n=part(SW,WH,'Задняя ось','Стальной болт, на котором вращается колесо. По меткам на маятнике ставят натяжку цепи.',[-4,0,-5]);
 n.a(cz(.12,3.2),mat.steel,-4.8,-.6,0).a(cz(.24,.14,6),mat.steel,-4.8,-.6,1.56).a(cz(.24,.14,6),mat.steel,-4.8,-.6,-1.56);
 n=part(SW,'Кузов','Заднее крыло','Закрывает от воды и грязи. Закреплено на маятнике и движется вместе с колесом.',[-3.4,4.4,0]);X.rf=n;
-n.a(fender(3.62,.98,.52,2.62,.42),mat.fender,-4.8,-.6);for(const z of S2){const e=a=>V(-4.8+3.35*Math.cos(a),-.6+3.35*Math.sin(a),z*.98);[1.05,1.95].forEach(a=>n.a(rod(V(-4.8,-.45,z*1.38),e(a),.05),mat.chrome))}
+n.a(fender(3.62,.98,.52,2.62,.42),mat.fender,-4.8,-.6);for(const z of S2){const e=(a,d=0)=>V(-4.8+3.12*Math.cos(a),-.6+3.12*Math.sin(a),z*(1.02+d));[1.05,1.95].forEach(a=>{const q=e(a);n.a(rod(V(-4.8,-.45,z*1.38),q,.05),mat.chrome).a(sph(.075,16,10),mat.chrome,q.x,q.y,q.z).a(cz(.07,.05,6),mat.steel,q.x,q.y,q.z+z*.07)})}
 n=part(SW,'Электрика','Задний фонарь','Габарит и стоп-сигнал.',[-5.4,4.4,0]);
 {const a=2.42,x=-4.8+3.68*Math.cos(a),y=-.6+3.68*Math.sin(a);n.a(cz(.27,.2,30).rotateY(PI/2),mat.black,x-.02,y,0,0,0,-.72).a(cz(.23,.1,30).rotateY(PI/2),mat.tail,x-.14,y+.1,0,0,0,-.72)}
 n=part(SW,'Кузов','Рамка номера','Кронштейн номерного знака с подсветкой.',[-5.6,2.4,0]);
@@ -245,7 +274,7 @@ n=part(SW,'Кузов','Рамка номера','Кронштейн номер�
 for(const z of S2){n=part(SW,'Электрика',z<0?'Задний левый поворотник':'Задний правый поворотник','Показывает направление манёвра.',[-5,3.6,z*2.4]);const x=-7.35,y=1.75;n.a(rod(V(x+.02,y+.06,z*.5),V(x-.15,y,z*1.5),.06),mat.black).a(cz(.19,.26,24).rotateY(PI/2),mat.black,x-.15,y,z*1.5).a(sph(.165,20,12),z<0?mat.sigL:mat.sigR,x-.27,y,z*1.5)}
 // амортизаторы
 X.shocks=S2.map(z=>{n=part(body,SU,z<0?'Левый амортизатор':'Правый амортизатор','Пружина держит вес, масляный цилиндр гасит раскачку. Преднатяг пружины регулируется.',[-2.4,2.2,z*3.4]);
- n.g.position.set(-5.0,6.95,z*1.6);n.a(cz(.2,.22),mat.black).a(cyl(.23,.95,24),mat.black,0,-.6).a(cyl(.31,.1,24),mat.alu,0,-.28);const l=node(n);l.a(cz(.18,.22),mat.black).a(cyl(.07,1.9,14),mat.chrome,0,1.15).a(cyl(.31,.14,24),mat.alu,0,.42).a(cyl(.2,.4,20),mat.black,0,.25);const s=node(n);s.a(spring(.265,.045,1,8),mat.chrome,0,-1);return{g:n.g,l:l.g,s:s.g,z}});
+ n.g.position.set(-5.0,6.95,z*1.6);n.a(cz(.2,.22),mat.black).a(cyl(.23,.95,24),mat.black,0,-.6).a(cyl(.31,.1,24),mat.alu,0,-.28);const l=node(n);l.a(cz(.18,.22),mat.black).a(cyl(.07,1.9,14),mat.chrome,0,1.15).a(cyl(.31,.14,24),mat.alu,0,.42).a(cyl(.2,.4,20),mat.black,0,.25);const s=node(n);return{g:n.g,l:l.g,s:s.g,z,set:springD(s,.272,.05,8.5,mat.chrome,0,0,0)}});
 // звёзды и цепь
 n=part(body,'Трансмиссия','Ведущая звезда','15 зубьев. Стоит на выходном валу коробки.',[-1.2,-1.0,-3.4]);X.fs=node(n);X.fs.g.position.set(-1.5,3.7,-.98);X.fs.a(gearG(.42,15,.08,.12,.09),mat.steel).a(cz(.14,.2,6),mat.dark);
 n=part(SW,'Трансмиссия','Ведомая звезда','41 зуб. Крутится вместе с задним колесом.',[-4,0,-2.6]);n.g.position.copy(RAX);X.rs=n.g;
@@ -264,9 +293,9 @@ n=part(H,SU,'Траверсы','Две алюминиевые плиты, кот
 n.a(cyl(.13,2.1,20),mat.steel,0,0,0).a(cyl(.24,.12,6),mat.chrome,0,1.05,0);S2.forEach(z=>n.a(cyl(.2,.1,24),mat.chrome,.5,1.05,z*1.05));
 n=part(H,SU,'Трубы вилки','Хромированные трубы диаметром 41 мм, по которым скользят нижние стаканы.',[3.2,-.4,0]);S2.forEach(z=>n.a(cyl(.205,5.4,28),mat.chrome,.5,-1.7,z*1.05));
 const FL=node(H);X.fork=FL.g;
-n=part(FL,SU,'Нижние стаканы вилки','Подвижная часть вилки. Внутри пружина и масло, которые гасят удары.',[3.6,-2.6,0],1);
+n=part(FL,SU,'Нижние стаканы вилки','Подвижная часть вилки. Внутри пружина и масло, которые гасят удары.',[3.6,-2.9,0],1);
 S2.forEach(z=>{n.a(cyl(.25,3.4,30,.29),mat.black,.5,-4.4,z*1.05).a(cyl(.31,.14,30),mat.rubber,.5,-2.66,z*1.05).a(rb(.5,.6,.42,.15,.06),mat.black,.5,-6.0,z*1.05)});
-n=part(H,SU,'Пружины вилки','Стоят внутри перьев и держат передок.',[4.6,2,0]);X.fsp=node(n);X.fsp.g.position.y=-.4;S2.forEach(z=>X.fsp.a(spring(.13,.022,1,26),mat.steel,.5,-1,z*1.05));
+n=part(H,SU,'Пружины вилки','Стоят внутри перьев и держат передок.',[4.6,2,0]);X.fsp=node(n);X.fsp.g.position.y=-.4;X.fset=S2.map(z=>springD(X.fsp,.13,.022,20,mat.steel,.5,0,z*1.05));
 n=part(H,SU,'Пыльники вилки','Резиновые гофры берегут хром и сальники от песка.',[3.2,.8,0]);S2.forEach(z=>{for(let i=0;i<7;i++)n.a(tor(.25,.06,8,28).rotateX(PI/2),mat.rubber,.5,-2.5+i*.13,z*1.05)});
 const FX=V(.5,-6.05,0);
 const FW=part(FL,WH,'Переднее колесо','Диаметр обода больше заднего, чтобы мотоцикл устойчиво держал прямую.',[5.6,-4.4,0]);FW.g.position.copy(FX);X.fw=FW.g;wheel(FW,2.38,.56,.7);
@@ -279,7 +308,7 @@ n=part(FL,WH,'Передний суппорт','Четыре поршня сжи
 n.a(rb(.5,1.05,.36,.14,.06),mat.gold,-.62,-5.45,-.73,0,0,-.25);S2.forEach(s=>n.a(cz(.17,.42),mat.steel,-.62+s*.06,-5.45+s*.25,-.73));n.a(tube([V(.06,-2.75,-1.02),V(.06,-3.6,-1.02),V(.04,-4.3,-1.02),V(-.3,-4.75,-.95),V(-.55,-5.0,-.78)],.046,50),mat.black).a(cz(.07,.1),mat.steel,.06,-4.1,-1.02);n.a(rod(V(.35,-5.2,-1.0),V(-.5,-5.2,-.9),.09),mat.black).a(rod(V(.35,-5.8,-1.0),V(-.5,-5.65,-.9),.09),mat.black);
 n=part(FL,WH,'Передняя ось','Стягивает перья вилки и держит колесо.',[5.6,-4.4,5]);n.a(cz(.12,2.7),mat.steel,.5,-6.05,0).a(cz(.2,.12,6),mat.steel,.5,-6.05,1.33).a(cz(.2,.12,6),mat.steel,.5,-6.05,-1.33);
 n=part(FL,'Кузов','Переднее крыло','Короткое стальное крыло, ездит вместе с колесом.',[5,-.6,0]);
-n.a(fender(3.6,.74,.25,1.75,.34),mat.fender,.5,-6.05).a(tube(Array.from({length:9},(_,i)=>{const a=.3+i*.175;return V(.5+3.62*Math.cos(a),-6.05+3.62*Math.sin(a),0)}),.02),mat.chrome);for(const z of S2)n.a(rod(V(.5,-6.05+.4,z*.9),V(.5+3.3*Math.cos(.7),-6.05+3.3*Math.sin(.7),z*.72),.045),mat.chrome).a(rod(V(.5,-3.2,z*.86),V(.5+3.35*Math.cos(1.5),-6.05+3.35*Math.sin(1.5),z*.7),.07),mat.chrome);
+n.a(fender(3.6,.74,.25,1.75,.34),mat.fender,.5,-6.05).a(tube(Array.from({length:9},(_,i)=>{const a=.3+i*.175;return V(.5+3.62*Math.cos(a),-6.05+3.62*Math.sin(a),0)}),.02),mat.chrome);for(const z of S2)[[V(.5,-5.65,z*.9),.7,.045],[V(.5,-3.2,z*.86),1.5,.06]].forEach(([a,g,q])=>{const b=V(.5+3.2*Math.cos(g),-6.05+3.2*Math.sin(g),z*.785);n.a(rod(a,b,q),mat.chrome).a(sph(q*1.45,16,10),mat.chrome,b.x,b.y,b.z).a(cz(.065,.05,6),mat.steel,b.x,b.y,b.z+z*.065)});
 // руль
 const bar=[V(-1.75,2.55,-3.9),V(-.85,2.75,-2.5),V(-.15,2.3,-1.6),V(.12,1.42,-.75),V(.12,1.42,.75),V(-.15,2.3,1.6),V(-.85,2.75,2.5),V(-1.75,2.55,3.9)];
 n=part(H,CT,'Руль','Широкий стальной руль на двух стойках. Рычаг управления и опора для рук.',[1,3.6,0]);n.a(pipe(bar,.11),mat.chrome);S2.forEach(z=>n.a(rb(.42,.62,.3,.1,.05),mat.alu,.12,1.24,z*.45).a(cyl(.05,.08,6),mat.steel,.26,1.58,z*.45).a(cyl(.05,.08,6),mat.steel,-.02,1.58,z*.45));
@@ -296,7 +325,7 @@ for(const z of S2){n=part(H,CT,z>0?'Правое зеркало':'Левое з�
 n=part(H,'Электрика','Приборная панель','Обороты, скорость, передача и контрольные лампы.',[1.4,5,0]);
 {const r=.62;n.a(cyl(.68,.3,44,.7),mat.black,.42,1.95,0,0,0,.25).a(tor(.68,.05,10,48).rotateX(PI/2),mat.chrome,.38,2.1,0,0,0,.25);n.a(rod(V(.2,1.35,0),V(.44,1.85,0),.1),mat.black);const c=document.createElement('canvas');c.width=c.height=256;X.gc=c;X.gt=new THREE.CanvasTexture(c);X.gt.encoding=THREE.sRGBEncoding;const k=new THREE.Mesh(new THREE.CircleGeometry(r,48),new THREE.MeshBasicMaterial({map:X.gt,toneMapped:false}));k.position.set(.375,2.12,0);k.rotation.set(-PI/2,0,0);const w=new THREE.Group();w.add(k);k.position.set(0,0,0);k.rotation.set(-PI/2,0,-PI/2);w.position.set(.375,2.12,0);w.rotation.z=.25;n.g.add(w);reg(k,n.p)}
 n=part(H,'Электрика','Фара','Светодиодная фара в стальном корпусе: ближний и дальний свет.',[4.8,1.4,0]);const hq=[1.55,.15,-PI/6];
-{const p=(g,m,x)=>n.a(g.translate(x,0,0),m,hq[0],hq[1],0,0,0,hq[2]);p(lathe([[.01,-.75],[.4,-.68],[.68,-.4],[.8,0],[.82,.18]],48).rotateZ(-PI/2),mat.paint,0);p(tor(.82,.06,12,56).rotateY(PI/2),mat.chrome,.18);p(cz(.76,.04,44).rotateY(PI/2),mat.dark,.06);p(rb(.1,.5,1.2,.04,.02),mat.lamp,.12);p(tor(.66,.03,8,48).rotateY(PI/2),mat.lamp,.12);p(sph(.8,40,20).scale(.22,1,1),mat.glass,.16);S2.forEach(z=>n.a(rod(V(.62,-.1,z*1.05),V(1.5,.12,z*.8),.08),mat.black))}
+{const p=(g,m,x)=>n.a(g.translate(x,0,0),m,hq[0],hq[1],0,0,0,hq[2]);p(lathe([[.01,-.75],[.4,-.68],[.68,-.4],[.8,0],[.82,.18]],48).rotateZ(-PI/2),mat.paint,0);p(tor(.82,.06,12,56).rotateY(PI/2),mat.chrome,.18);{const q=[];for(let i=0;i<=16;i++){const u=i/16;q.push([.10+.665*u,-.40+.55*u*u])}p(lathe(q,56).rotateZ(-PI/2),mat.refl,0)}p(tor(.765,.03,10,56).rotateY(PI/2),mat.dark,.155);p(cz(.09,.16,24).rotateY(PI/2),mat.steel,-.36);p(sph(.125,24,16).scale(1.25,1,1),mat.lamp,-.20);p(cz(.10,.03,24).rotateY(PI/2),mat.chrome,-.02);S2.forEach(z=>p(rod(V(-.38,0,z*.16),V(-.02,0,z*.09),.012,8),mat.steel,0));p(tor(.70,.016,8,64).rotateY(PI/2),mat.lamp,.125);p(sph(.8,40,20).scale(.22,1,1),mat.glass,.16);S2.forEach(z=>n.a(rod(V(.62,-.1,z*1.05),V(1.5,.12,z*.8),.08),mat.black))}
 for(const z of S2){n=part(H,'Электрика',z<0?'Передний левый поворотник':'Передний правый поворотник','Показывает направление манёвра.',[4,1,z*2.6]);n.a(rod(V(.6,-.5,z*1.1),V(.9,-.45,z*1.8),.05),mat.black).a(cz(.19,.28,24).rotateY(PI/2),mat.black,.95,-.45,z*1.92,0,0,-PI/6).a(sph(.165,20,12),z<0?mat.sigL:mat.sigR,1.07,-.52,z*1.92)}
 n=part(H,CT,'Тросы и шланги','Трос газа, трос сцепления и тормозной шланг.',[1.6,2.6,0]);
 {const a=at(1.6,1),b=at(1.6,-1);n.a(tube([V(a.x+.4,a.y,a.z-.1),V(.9,2.4,1.5),V(1.15,.8,.75),V(.75,-.7,-.2),V(.25,-1.3,-.9),V(.06,-1.9,-1.02),V(.06,-2.9,-1.02),V(.06,-3.9,-1.02)],.04,90),mat.black).a(tube([V(a.x+.1,a.y-.15,a.z-.2),V(.5,1.6,1.4),V(.3,.5,.6),V(-.4,.1,.55)],.035),mat.black).a(tube([V(b.x+.4,b.y,b.z+.1),V(.8,2.1,-1.5),V(.75,.5,-.7),V(-.35,-.1,-.55)],.035),mat.black)}
@@ -306,13 +335,13 @@ n=part(body,'Электрика','Звуковой сигнал','Электро
 n=part(body,'Кузов','Седло','Одноместное кожаное седло. Высота посадки около 780 мм.',[-1.6,3.6,0]);
 n.a(loft([[-1.75,.28,7.95,8.12,2.2],[-2.3,.5,7.75,8.1,2.3],[-3.2,.95,7.55,8.0,2.4],[-4.2,1.36,7.5,8.05,2.5],[-5.0,1.36,7.55,8.3,2.4],[-5.45,.95,7.75,8.4,2.2]]),mat.leather);
 n.a(tube([V(-2.0,8.02,.42),V(-3.2,7.86,.93),V(-4.2,7.86,1.33),V(-5.0,8.02,1.32),V(-5.42,8.15,.7),V(-5.42,8.15,-.7),V(-5.0,8.02,-1.32),V(-4.2,7.86,-1.33),V(-3.2,7.86,-.93),V(-2.0,8.02,-.42)],.035,120),mat.stitch);
-n=part(body,'Кузов','Пружины седла','Дополнительно смягчают посадку.',[-1.6,2.2,0]);S2.forEach(z=>n.a(spring(.2,.04,.55,4),mat.chrome,-4.75,7.02,z*.85).a(cyl(.26,.05,24),mat.steel,-4.75,7.02,z*.85));n.a(rod(V(-4.75,7.0,-1.15),V(-4.75,7.0,1.15),.07),mat.black).a(rod(V(-2.3,7.35,0),V(-2.3,7.75,0),.1),mat.steel);
+n=part(body,'Кузов','Пружины седла','Дополнительно смягчают посадку.',[-1.6,2.2,0]);S2.forEach(z=>n.a(spring(.2,.034,.55,4.5),mat.chrome,-4.75,7.04,z*.85).a(cyl(.26,.05,24),mat.steel,-4.75,7.02,z*.85));n.a(rod(V(-4.75,7.0,-1.15),V(-4.75,7.0,1.15),.07),mat.black).a(rod(V(-2.3,7.35,0),V(-2.3,7.75,0),.1),mat.steel);
 const EL='Электрика';
 n=part(body,EL,'Аккумулятор','12 В. Питает стартер, бортовую сеть и блок управления.',[-2,1.4,3.4]);n.a(rb(1.0,1.05,1.35,.06,.03),mat.black,-3.4,6.2,0).a(cyl(.08,.1,12),mat.copper,-3.1,6.78,.4).a(cyl(.08,.1,12),mat.steel,-3.1,6.78,-.4).a(box(1.02,.3,1.37),mat.blue,-3.4,6.3,0).a(tube([V(-3.1,6.84,.4),V(-2.7,6.9,.8),V(-2.2,5.5,.86),V(-1.2,5.55,.4),V(-.47,5.48,-.2)],.045),mat.tail);
 n=part(body,EL,'Блок управления','Компьютер мотора. Рассчитывает впрыск и момент искры по датчикам.',[-3.4,1.0,-3.4]);n.a(rb(.8,.6,.16,.06,.03),mat.alu,-3.35,5.35,-.45);for(let i=0;i<6;i++)n.a(box(.7,.03,.05),mat.alu,-3.35,5.14+i*.085,-.55);n.a(box(.5,.14,.14),mat.black,-3.35,5.0,-.45);
 n=part(body,EL,'Регулятор напряжения','Выравнивает ток генератора и заряжает аккумулятор.',[-3.4,-.6,3]);n.a(rb(.65,.5,.2,.05,.03),mat.black,-3.35,5.37,.5);for(let i=0;i<8;i++)n.a(box(.025,.46,.14),mat.alu,-3.6+i*.075,5.37,.64);
 n=part(body,EL,'Проводка','Жгут, который соединяет все приборы.',[0,2.2,-1.8]);n.a(tube([V(4.0,7.9,-.35),V(2.8,7.75,-.4),V(.5,7.45,-.45),V(-2.2,7.1,-.45),V(-3.2,6.95,-.5),V(-5.8,6.85,-.6)],.06,90),mat.black).a(tube([V(-2.2,7.1,-.45),V(-2.7,6.2,-.75),V(-3.2,5.5,-.55)],.045),mat.black).a(tube([V(1.8,7.6,-.42),V(1.95,7.4,-.42),V(1.8,7.35,-.42)],.035),mat.black).a(tube([V(-.4,7.3,-.45),V(-.6,5.6,-.95),V(.2,4.4,-1.05)],.035),mat.black);
-for(const z of S2){n=part(body,'Кузов',z>0?'Правая боковая крышка':'Левая боковая крышка','Закрывает аккумулятор и электронику под седлом.',[-1.4,.2,z*4.6]);n.a(ext((()=>{const s=new THREE.Shape();s.moveTo(-2.75,6.75);s.quadraticCurveTo(-3.6,6.95,-4.3,6.6);s.quadraticCurveTo(-3.9,5.7,-3.0,5.1);s.quadraticCurveTo(-2.65,5.0,-2.65,5.5);s.closePath();return s})(),.16,.07,5),mat.paint,0,0,z*1.12);n.a(bolt(.07,.06),mat.chrome,-3.1,6.4,z*1.22).a(bolt(.07,.06),mat.chrome,-2.95,5.45,z*1.22)}
+for(const z of S2){n=part(body,'Кузов',z>0?'Правая боковая крышка':'Левая боковая крышка','Закрывает аккумулятор и электронику под седлом.',[-1.4,.2,z*4.6]);n.a(ext((()=>{const s=new THREE.Shape();s.moveTo(-2.75,6.75);s.quadraticCurveTo(-3.6,6.95,-4.3,6.6);s.quadraticCurveTo(-3.9,5.7,-3.0,5.1);s.quadraticCurveTo(-2.65,5.0,-2.65,5.5);s.closePath();return s})(),.24,.115,9),mat.paint,0,0,z*1.10);n.a(bolt(.07,.06),mat.chrome,-3.1,6.4,z*1.22).a(bolt(.07,.06),mat.chrome,-2.95,5.45,z*1.22)}
 // подножки
 for(const z of S2){n=part(body,CT,z>0?'Правая подножка':'Левая подножка','Складная опора для ноги с резиновой накладкой.',[0,-.6,z*3.4]);const x=-1.55,y=3.35,o=z>0?1.35:1.2;n.a(rod(V(-2.35,3.45,z*1.05),V(x,y,z*(o+.15)),.1),mat.black).a(rod(V(x,y,z*(o+.05)),V(x,y,z*(o+1.35)),.13,20),mat.rubber);for(let i=0;i<8;i++)n.a(rod(V(x,y,z*(o+.35+i*.12)),V(x,y,z*(o+.39+i*.12)),.155,18),mat.rubber);n.a(rod(V(x,y,z*(o+1.35)),V(x,y,z*(o+1.4)),.15,18),mat.chrome)}
 n=part(body,CT,'Педаль заднего тормоза','Нажимают правой ногой.',[1.4,-.8,4.4]);X.pb=node(n);X.pb.g.position.set(-1.55,3.35,1.62);X.pb.a(tube([V(0,-.02,0),V(.7,-.05,.08),V(1.4,.12,.15)],.07),mat.alu).a(rb(.32,.1,.4,.04,.03),mat.rubber,1.45,.18,.22);
