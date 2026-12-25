@@ -99,19 +99,23 @@ VIEWS['Бак']=[[.34,.30,1],[3.0,1.9],[1.05,8.35,.8]];const go2=(n,now)=>{const
 // качество: во сколько точек на точку экрана рисуется кадр. На экран он всегда выводится в полном размере
 const QL=[[3,4,1100],[2.5,4,950],[2.15,4,850],[1.85,4,750],[1.6,4,650],[1.35,4,560],[1.1,4,460],[.85,4,460]],TCH=matchMedia('(pointer:coarse)').matches,DP=devicePixelRatio||1,QT=Math.max(0,QL.filter(q=>q[0]>=DP-.01).length-1),ECO=5,ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
 let qm=ls('moto-q')||'auto';
-const Q0=()=>qm==='max'?QT:qm==='eco'?Math.max(ECO,QT+1):Math.max(QT,Math.min(5,+(ls('moto-ql')||(TCH?2:0))));let ql=Q0();
+const Q0=()=>qm==='max'?QT:qm==='eco'?Math.max(ECO,QT+1):Math.max(QT,Math.min(4,+(ls('moto-ql')||(TCH?2:0))));let ql=Q0();
 const setQ=m=>{qm=m;ls('moto-q',m);ql=Q0();qR();size()};
-// подстройка: раз в 0,7 с смотрим среднее время кадра и сразу переходим на подходящий размер
-let qt=0,qn=0,qx=0,qw=1.2,good=0,bad=-1,badT=0,probe=0,cap30=false,tst=0,tsA=[],capW=0,capN=60,badN=45;const qR=()=>{tst=capW=0;capN=60;badN=45;qt=qn=qx=good=probe=0;qw=.5;bad=-1;cap30=false},qGo=n=>{ql=n;qt=qn=qx=good=0;qw=.35;size();ls('moto-ql',n)};
-// 30 кадров бывают по двум причинам: телефон держит потолок (энергосбережение) или не успевает рисовать.
-// Различаем честно: 8 кадров ничего не рисуем. Если и тогда 30, это потолок, иначе перегруз
-const capT=raw=>{tsA.push(raw);if(--tst)return;const m=tsA.slice(-5).sort((a,b)=>a-b)[2],c=m>.028;tsA=[];capW=capN;capN=Math.min(480,capN*2);qt=qn=qx=good=0;qw=.35;if(c!==cap30){cap30=c;badT=0;bad=-1}};
-const tune=raw=>{if(qm!=='auto'||bench||document.hidden||raw>.6)return;badT-=raw;capW-=raw;if((qw-=raw)>0)return;qt+=raw;qn++;qx=Math.max(qx,raw);if(qt<.7||qn<5)return;const a=(qt-qx)/(qn-1),lim=cap30?.036:.0195,goal=cap30?.032:.0155,end=Math.max(QT+1,a>.045?6:5);qt=qn=qx=0;
- if(probe){const p=probe;probe=0;if(a>.030&&a>p*.93&&capW<=0){tst=8;return}}
- if(cap30&&capW<=0){tst=8;return}
- if(a>lim&&ql<end){const pr=!cap30&&a>.030&&a<.0365?a:0;badN=bad===ql?Math.min(180,badN*2):45;bad=ql;badT=badN;const w=QL[ql][0]*Math.sqrt(goal/a);let n=ql+1;while(n<Math.min(end,ql+3)&&QL[n][0]>w*1.12)n++;qGo(n);probe=pr}
- else if(a<lim*.95&&ql>QT){if(++good>=6&&(ql-1!==bad||badT<0))qGo(ql-1)}else good=Math.max(0,good-2)};
-function size(aa_){const w=innerWidth,h=innerHeight,k=document.body.classList.contains('kino'),sh=document.body.classList.contains('sheet'),f=k?0:sh?$('sheet').offsetHeight:$('dash').offsetHeight*.8,t=k?0:$('top').offsetHeight,q=QL[ql];const d=Math.min(3,devicePixelRatio||1);G.size(w,h,Math.min(d,q[0]),aa_>=0?aa_:q[1],TCH?q[2]:ql<=QT?1100:q[2]+150,d);G.ssao(qm!=='eco');if(G.fast)G.fast.tol=Math.max(1,Math.min(d,q[0])*.6);const H=Math.max(160,h-t-f);vis=H/h;cam.fov=360/Math.PI*Math.atan(Math.tan(16*Math.PI/180)*Math.min(1.9,h/H));cam.aspect=w/h;cam.setViewOffset(w,h,0,(f-t)/2,w,h);cam.updateProjectionMatrix();$('info').style.bottom=Math.max(16,$('dash').offsetHeight+4)+'px'}
+// Подстройка по настоящему времени кадра. По fps судить нельзя: 60 бывает и при пустом, и при забитом под завязку
+// видеочипе, а забитый телефон греется и потом сбрасывает частоту. Раз в пару секунд дожидаемся видеочипа и меряем
+// кадр в миллисекундах. Держим запас: из 16,7 мс занимаем около 10. Остыл телефон, кадр подешевел, качество вернулось.
+const BUD=TCH?10.5:13,gc_=R.getContext(),pxB=new Uint8Array(4),syn=()=>gc_.readPixels(0,0,1,1,gc_.RGBA,gc_.UNSIGNED_BYTE,pxB),eT=()=>{if(G.fast)G.fast.tol=Math.max(1,Math.min(3,DP,QL[ql][0])*.6)*(1+.25*ec)};
+// ec: как часто обновлять отражения и тени. Глазу почти незаметно, а это до половины работы кадра
+let ec=TCH?1:0,drew=0,pN=0,pS=0,pW=.9,ms_=0,upN=0,slowT=0,told=0;const qR=()=>{pN=pS=upN=slowT=0;pW=.6;ms_=0},qGo=n=>{ql=n;upN=0;pW=.6;size();ls('moto-ql',n)};
+const tune=(raw,cost)=>{if(bench||document.hidden||raw>.6)return;
+ if(qm==='max'&&TCH&&!told){slowT=raw>.026?slowT+raw:Math.max(0,slowT-raw*2);if(slowT>12){told=1;cap('Телефон нагрелся. «Ещё» → «Качество» → «Авто» вернёт плавность',5200)}}
+ if(cost==null){pW-=raw;return}
+ pS+=cost;if(++pN<2)return;const c=pS/2;pN=pS=0;pW=1.6;ms_=ms_?ms_*.4+c*.6:c;
+ const top=qm==='auto'?QT:ql,end=qm==='auto'?6:ql;
+ if(ms_>BUD){upN=0;if(ec<2){ec++;eT();ms_=0;pW=.5;return}if(ql<end){let n=ql+1;const w=QL[ql][0]*Math.sqrt(BUD*.9/ms_);while(n<Math.min(end,ql+3)&&QL[n][0]>w*1.1)n++;ms_=0;qGo(n)}}
+ // вверх, только если и на новой ступени останется запас: так качество не скачет туда-сюда
+ else{const up=ql>top?ms_*(QL[ql-1][0]/QL[ql][0])**2:ec>(TCH?1:0)?ms_*1.25:99;if(up<BUD*.92){if(++upN>=3){ms_=0;if(ql>top)qGo(ql-1);else{ec--;eT();upN=0}}}else upN=0}};
+function size(aa_){const w=innerWidth,h=innerHeight,k=document.body.classList.contains('kino'),sh=document.body.classList.contains('sheet'),f=k?0:sh?$('sheet').offsetHeight:$('dash').offsetHeight*.8,t=k?0:$('top').offsetHeight,q=QL[ql];const d=Math.min(3,devicePixelRatio||1);G.size(w,h,Math.min(d,q[0]),aa_>=0?aa_:q[1],TCH?q[2]:ql<=QT?1100:q[2]+150,d);G.ssao(qm!=='eco');eT();const H=Math.max(160,h-t-f);vis=H/h;cam.fov=360/Math.PI*Math.atan(Math.tan(16*Math.PI/180)*Math.min(1.9,h/H));cam.aspect=w/h;cam.setViewOffset(w,h,0,(f-t)/2,w,h);cam.updateProjectionMatrix();$('info').style.bottom=Math.max(16,$('dash').offsetHeight+4)+'px'}
 let W0=0;addEventListener('resize',()=>{const p=(W0>innerHeight)!==(innerWidth>innerHeight);W0=innerWidth;size();if(p)go2('Три четверти',true)});W0=innerWidth;ctl.addEventListener('start',()=>go=null);
 // ---------- выбор касанием
 const rc=new THREE.Raycaster();let dn=null;const cv=R.domElement;cv.addEventListener('pointerdown',e=>{dn=dn?{bad:1}:{x:e.clientX,y:e.clientY,t:e.timeStamp}});cv.addEventListener('pointercancel',()=>dn=null);
@@ -175,12 +179,15 @@ const audio0=audio;let quiet=null;const uiS=()=>{$('snd').setAttribute('aria-pre
 // iPhone глушит звук сайтов переключателем беззвучного режима. Просим режим воспроизведения, как у музыки.
 function wake(){if(!snd)return;try{if(navigator.audioSession)navigator.audioSession.type='playback';else if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!quiet){const n=4000,b=new DataView(new ArrayBuffer(44+n)),w=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');b.setUint32(4,36+n,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,8000,true);b.setUint32(28,8000,true);b.setUint16(32,1,true);b.setUint16(34,8,true);w(36,'data');b.setUint32(40,n,true);for(let i=0;i<n;i++)b.setUint8(44+i,128);quiet=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));quiet.loop=true;quiet.setAttribute('playsinline','')}if(quiet&&quiet.paused)quiet.play().catch(()=>{})}catch(e){}}
 audio=function(){wake();const n=!A;audio0();if(n)vol()};
+// iPhone после сворачивания оставляет звук «прерванным», и разбудить его часто нельзя. Поэтому не будим, а собираем заново
+let aR=0,aBad=false,aCt=-1;const aDie=()=>{const a=A;A=null;aR=0;aBad=false;aCt=-1;if(a)try{a.keep&&a.keep.disconnect();a.c.close().catch(()=>{})}catch(e){}};
+setInterval(()=>{if(!A||document.hidden||!snd||A.c.state!=='running')return void(aCt=-1);const t=A.c.currentTime;aBad=t===aCt;aCt=t},1200);
 // Телефон разрешает звук только после касания. Тракт готовим заранее, а включаем с первого же касания в любом месте экрана.
-for(const n of ['touchend','pointerup','click','keydown'])document.addEventListener(n,()=>{if(snd&&!document.hidden&&(!A||A.c.state!=='running'))audio()},{passive:true,capture:true});
+for(const n of ['touchend','pointerup','click','keydown'])document.addEventListener(n,()=>{if(!snd||document.hidden)return;if(A&&A.c.state==='running'&&!aBad)return void(aR=0);const n=performance.now();if(A&&(aBad||A.c.state==='interrupted'||A.c.state==='closed'||aR&&n-aR>600))aDie();if(!aR||!A)aR=n;audio()},{passive:true,capture:true});
 setTimeout(()=>{if(!A){audio0(1);vol()}},900);
 $('snd').onclick=()=>{snd=snd?0:1;try{localStorage.setItem('moto-snd',snd)}catch(e){}uiS();if(snd)audio();vol();if(!snd&&quiet)quiet.pause();cap(snd?'Звук включён':'Звук выключен',1200)};uiS();
 $('fix').onclick=()=>{audio();repair()};
-const horn=o=>{audio();if(A)setA(A.hg.gain,o?.14:0,.01)};document.addEventListener('visibilitychange',()=>{if(A)document.hidden?A.c.suspend():A.c.resume();if(quiet)document.hidden?quiet.pause():snd&&quiet.play().catch(()=>{});if(document.hidden)release()});
+const horn=o=>{audio();if(A)setA(A.hg.gain,o?.14:0,.01)};document.addEventListener('visibilitychange',()=>{const h=document.hidden;if(TCH){if(h)aDie();else setTimeout(()=>{if(!A&&!document.hidden){audio0(1);vol()}},350)}else if(A)h?A.c.suspend():A.c.resume();if(quiet)h?quiet.pause():snd&&quiet.play().catch(()=>{});if(h)release()});addEventListener('pageshow',e=>{if(e.persisted)aDie()});
 function flame(p){s.fl[Math.random()<.5?0:1]=p;s.kick=Math.max(s.kick,p)}
 // ---------- управление
 const ui=()=>{$('start').textContent=dead()?'Починить':s.on||s.crank>0?'Заглушить':'Завести';$('gn').textContent=s.g||'N'};
@@ -504,10 +511,12 @@ fast=makeFast({X,parts,INN,FRAG:['Блок цилиндров','Картер','�
  // целые детали рисуются обычным материалом: вырез под пробоину мешает видеокарте отбрасывать закрытое
  swap:m=>m===exM?exM0:(blkM.find(b=>b[0]===m)||[0,m])[1],damaged:n=>GONE.has(n)||n==='Блок цилиндров'&&uRo.value>.5||n==='Картер'&&uRc.value>.5||n==='Радиатор'&&uRd.value>.5||n==='Выпускные коллекторы'&&uHo.value.w>0});G.fast=fast;dress();
 // что изменилось с прошлого кадра: неподвижные тени и отражение не пересчитываются
+// отражение привязано к месту в мире, поэтому мелкая дрожь камеры его не портит. Сразу обновляем только при резком повороте
+const cj0=V(0,0),cj1=V(0,0),camJ=()=>{const e=cam.matrixWorld.elements,a=Math.hypot(e[12]-cj0.x,e[13]-cj0.y,e[14]-cj0.z),b=Math.hypot(e[8]-cj1.x,e[9]-cj1.y,e[10]-cj1.z);cj0.set(e[12],e[13],e[14]);cj1.set(e[8],e[9],e[10]);return a>2.5||b>.12};
 const cp0=V(0,0),cq0=new THREE.Quaternion(),rz_=new THREE.Quaternion();let fr_=0,q0_='';const cm0=new Float32Array(32),render=()=>{if(kino||Math.abs(FX.x)+Math.abs(FX.y)+Math.abs(FX.r)*9+Math.abs(FX.f)+FX.w<.002)return draw();const f0=cam.fov;cp0.copy(cam.position);cq0.copy(cam.quaternion);const d=Math.min(1.6,cp0.distanceTo(ctl.target)/26);cam.position.x+=FX.x*d;cam.position.y=Math.max(.45,cam.position.y+FX.y*d);if(FX.w>.001){tv.copy(cp0).sub(ctl.target).multiplyScalar((cam.aspect>1.2?.6:.24)*FX.w);cam.position.add(tv);cam.position.y+=2.6*FX.w;cam.position.x-=1.6*FX.w}cam.quaternion.multiply(rz_.setFromAxisAngle(tv.set(0,0,1),FX.r));cam.fov=f0+FX.f;cam.updateProjectionMatrix();draw();cam.position.copy(cp0);cam.quaternion.copy(cq0);cam.fov=f0;cam.updateProjectionMatrix();cam.updateMatrixWorld()},draw=()=>{fr_++;cam.updateMatrixWorld();let cv_=false;const E=cam.matrixWorld.elements,P=cam.projectionMatrix.elements;for(let i=0;i<16;i++){if(Math.abs(E[i]-cm0[i])>1e-5||Math.abs(P[i]-cm0[i+16])>1e-6)cv_=true;cm0[i]=E[i];cm0[i+16]=P[i]}
  const q=[s.susF,s.susR,s.steer,s.stand,s.boom,s.jack,hangA,s.wh,LT.yaw,LT.ln].map(v=>v.toFixed(2)).join()+G.cur()+ql+!!s.light,mv_=q!==q0_||s.v>.02||s.vb>.02||s.burn>.01||s.fl[0]>.02||s.fl[1]>.02||!!asm||!!rep||!!(rope&&rope.t<5)||debs.some(d=>d.t<6),x=XR.k();q0_=q;if(mv_||cv_)still=0;else still++;const live=s.on||s.crank>0||x>0||s.sig||G.live()||kino||FW.visible;
  if(!live&&still>40&&!want&&fr_%(G.cur()==='night'?2:20))return;
- const deep=x>.9;fast.mg=10.5+9*s.boom;G.render(cam,still<3&&!mv_||(deep?fr_%20===0:mv_?fr_%2===0:s.on?fr_%10===0:still<4),deep?fr_%30===0||still<2&&!cv_:cv_||still<3&&!mv_||(mv_?fr_%2===1:s.on?fr_%5===0:still<4));if(want)save()};
+ const deep=x>.9;fast.mg=10.5+9*s.boom;drew=1;G.render(cam,still<3&&!mv_||(deep?fr_%20===0:mv_?fr_%(2+ec)===0:s.on?fr_%10===0:still<4),deep?fr_%30===0||still<2&&!cv_:cv_&&(fr_%(2+ec)===1||camJ())||still<3&&!mv_||(mv_?fr_%(2+ec)===1:s.on?fr_%5===0:still<4));if(want)save()};
 // ---------- замер: сколько миллисекунд видеочип тратит на каждую часть кадра
 let bench=null;const smp=new THREE.MeshBasicMaterial({color:0x777777}),spd=()=>{if(bench)return;const g=R.getContext(),b=new Uint8Array(4),T=[],q0=ql,V_=[['Весь кадр',()=>{},()=>{}],['Без земли',()=>G.floor.visible=false,()=>G.floor.visible=true],['Без мотоцикла',()=>X.root.visible=false,()=>X.root.visible=true],['Без отражения',0,0,'rf'],['Без теней',0,0,'sh'],['Без сглаживания',()=>size(0),()=>size()],['Без обработки',()=>G.post(false),()=>G.post(true)],['Простые материалы',()=>G.S.overrideMaterial=smp,()=>G.S.overrideMaterial=null],['Авто-размер',()=>{ql=Math.max(QT,2);size()},()=>{ql=q0;size()}],['Весь кадр ещё раз']];
  const px=G.px(),box=el('div');box.id='spd';box.textContent='Замеряю, секунд пятнадцать…';document.body.append(box);let i=0,w=0;const go=f=>{cam.position.x+=1e-4;G.render(cam,f!=='sh',f!=='rf');g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,b)};
@@ -675,5 +684,10 @@ document.fonts?.ready.then(()=>{J.k=J.t='';jetSync()});
 // ---------- запуск
 let sav='';try{sav=localStorage.getItem('moto-cfg')||''}catch(e){}read(location.hash)||read(sav);addEventListener('hashchange',()=>{if(read(location.hash)){setScene(cfg.sc);paint()}});
 setScene(cfg.sc);paint();ui();size();go2('Три четверти',true);cam.position.multiplyScalar(1);if(!calm){const p=cam.position.clone();cam.position.applyAxisAngle(V(0,1,0),.75);flyTo(ctl.target.clone(),p,4.6);startAsm(4.6,true)}
-let fpsN=0,fpsT=0,fpsM=0;let last=0,fn=0,run=true;{let f=/[?&]fps/.test(location.search);try{f=f||localStorage.getItem('moto-fps')==='1'}catch(e){}if(f)fpsS()}const loop=t=>{if(!run)return;requestAnimationFrame(loop);const raw=(t-last)/1000||.016;last=t;if(bench)return bench();step(Math.min(.05,raw));if(tst)capT(raw);else render();if(fpsE){fpsN++;fpsT+=raw;fpsM=Math.max(fpsM,raw);if(fpsT>1){fpsE.textContent=`${(fpsN/fpsT).toFixed(0)} кадр/с · худший ${(fpsM*1000).toFixed(0)} мс · ${G.px()}`;fpsN=fpsT=fpsM=0}}if(++fn===3){stat('loaded','Дождались загрузки');try{localStorage.setItem('moto-seen','1')}catch(e){}const l=$('load');l.style.opacity=0;l.style.pointerEvents='none';setTimeout(()=>l.remove(),700)}if(fn>12&&!tst)tune(raw)};
+let fpsN=0,fpsT=0,fpsM=0,mnN=0,mnT=0;const mnL=[];let last=0,fn=0,run=true;{let f=/[?&]fps/.test(location.search);try{f=f||localStorage.getItem('moto-fps')==='1'}catch(e){}if(f)fpsS()}
+const loop=t=>{if(!run)return;requestAnimationFrame(loop);if(TCH&&t-last<9.5)return;const raw=(t-last)/1000||.016;last=t;if(bench)return bench();
+ // замер: дождались видеочипа, засекли, нарисовали, снова дождались. Два кадра подряд, потому что тени и отражения чередуются
+ const pr=fn>20&&pW<=0;let cost=null,t0=0;if(pr){syn();t0=performance.now()}drew=0;step(Math.min(.05,raw));render();if(pr&&drew){syn();cost=performance.now()-t0}
+ if(raw<.6){mnN++;mnT+=raw;if(mnT>=60){mnL.push(Math.round(mnN/mnT));if(mnL.length>8)mnL.shift();mnN=mnT=0}}
+ if(fpsE){fpsN++;fpsT+=raw;fpsM=Math.max(fpsM,raw);if(fpsT>1){fpsE.textContent=`${(fpsN/fpsT).toFixed(0)} кадр/с, худший ${(fpsM*1000).toFixed(0)} мс\nкадр занимает ${ms_?ms_.toFixed(1):'…'} из 16,7 мс\n${{auto:'Авто',max:'Максимум',eco:'Экономия'}[qm]}, ${G.px()}, ${ec}${mnL.length?'\nпо минутам: '+mnL.join(' '):''}`;fpsN=fpsT=fpsM=0}}if(++fn===3){stat('loaded','Дождались загрузки');try{localStorage.setItem('moto-seen','1')}catch(e){}const l=$('load');l.style.opacity=0;l.style.pointerEvents='none';setTimeout(()=>l.remove(),700)}if(fn>12)tune(raw,cost)};
 /*T*/requestAnimationFrame(loop)})();
